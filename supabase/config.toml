@@ -1,0 +1,142 @@
+# Supabase local development configuration for Wumi Health.
+#
+#   supabase start       # spin up the local stack (needs Docker)
+#   supabase db reset    # apply every migration in supabase/migrations/, then supabase/seed.sql
+#   supabase test db     # run the pgTAP suites in supabase/tests/
+#
+# Hosted projects are planned for Singapore (ap-southeast-1), one project per environment.
+# project_id only names the local Docker containers and volumes (supabase_db_<project_id>);
+# it is not a hosted-project reference. It MUST be a top-level key; a `[project]` table is
+# invalid TOML for the Supabase CLI and breaks every `supabase` command.
+project_id = "wumi-health"
+
+# Local-stack ports relocated to 6432x (2026-06-21): the Supabase defaults 5432x fall inside a
+# Windows WinNAT/Hyper-V excluded TCP range (54247-54346 on this machine), so Docker cannot bind
+# 54322/54323/54324 ("bind: ... forbidden by its access permissions"). These ports are LOCAL ONLY
+# (127.0.0.1) — `supabase start`, `db reset`, and `test db` all use the local db port. The cloud
+# project (project_id above) is unaffected; only the developer's local stack moves to free ports.
+[api]
+enabled = true
+port = 64321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 64322
+shadow_port = 64320
+# major_version tracks the LINKED cloud project's Postgres engine so the local
+# test stack matches where the app actually runs (two-stage testing rule). The
+# cloud `wumi-health-dev` runs Postgres 17 (verified 2026-06-25 via the Management
+# API: postgres_engine "17", v17.6.1.127), and the Supabase CLI (2.107.0) ships
+# PG17 locally — so this is 17, not the earlier stale 15. (The pre-existing local
+# PG15 data volume predated the cloud move to 17; it was backed up to the docker
+# volume `supabase_db_pg15_backup_20260625` and the local DB recreated on 17 from
+# migrations + seed.)
+major_version = 17
+
+[studio]
+enabled = true
+port = 64323
+
+[local_smtp]
+enabled = true
+port = 64324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["https://localhost:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+
+# DF-30 / DC-3: ONE canonical password policy, enforced IDENTICALLY on client + server.
+# Runtime evidence (2026-06-25) showed the local GoTrue was running the implicit defaults
+# (MIN_LENGTH=6, REQUIRED_CHARACTERS empty), weaker than the cloud dashboard policy — so the
+# policy now lives EXPLICITLY here and the client checklist (lib/.../domain/password_policy.dart)
+# mirrors it exactly: min 8 + lower + upper + digit + symbol. CLOUD-PORTABILITY (config.toml is
+# LOCAL only): set the SAME policy on wumi-health-dev during the DF-19 cloud pass — Auth → Sign In
+# / Providers → Email: "Minimum password length" = 8, "Password Requirements" = "Lowercase,
+# uppercase letters, digits and symbols (...)".
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits_symbols"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# DF-26 / D-34 / D-49: email confirmation is REQUIRED. With this ON, signUp mints NO session until the
+# 6-digit code is verified in-app (verifyOTP), so the GoRouter redirect can no longer bypass
+# /verify-email straight to a dashboard. Seed accounts set email_confirmed_at, so the §9 testing-
+# backdoor logins are unaffected.
+enable_confirmations = true
+
+# DF-19 (2026-06-29 cloud pass): pin the email OTP length to 6 so it matches the app's 6-cell OtpCodeField
+# (lib/features/auth/presentation/widgets/otp_code_field.dart, length = 6). Runtime evidence — cloud
+# wumi-health-dev was issuing 8-DIGIT codes (mailer_otp_length defaulted to 8), which the 6-cell field
+# cannot accept (on-device cloud OTP would break). Local already defaulted to 6; this makes it explicit.
+# CLOUD-PORTABILITY (config.toml is LOCAL only): on wumi-health-dev set Auth → Sign In/Providers → Email →
+# "Email OTP Length" = 6 (founder, 2026-06-29). otp_expiry = 3600 (1 h) mirrors "Email OTP Expiration".
+otp_length = 6
+otp_expiry = 3600
+
+# D-49: the confirmation email carries the 6-digit {{ .Token }} OTP the verify-email screen expects.
+# CLOUD-PORTABILITY (config.toml is LOCAL only): on wumi-health-dev enable Auth → "Confirm email" and
+# paste this template body into Auth → Email Templates → "Confirm signup" during the cloud pass (DF-19).
+[auth.email.template.confirmation]
+subject = "Your Wumi Health verification code"
+content_path = "./supabase/templates/confirmation.html"
+
+# DF-35 / DC-1: the recovery email carries the 6-digit {{ .Token }} OTP the reset-password screen reads
+# (verifyOTP type:recovery). With confirmation AND recovery BOTH on the 6-digit OTP, NO GoTrue email LINK
+# is ever followed on mobile, so site_url = "http://localhost:3000" (unreachable on a device) is
+# functionally irrelevant for these flows. CLOUD-PORTABILITY (config.toml is LOCAL only): on
+# wumi-health-dev set the SAME "Reset password" template (6-digit {{ .Token }}) via Auth → Email
+# Templates during the DF-19 cloud pass, and do NOT repoint site_url to a fake deep link (no deep-link
+# handling is built in Phase 1).
+[auth.email.template.recovery]
+subject = "Your Wumi Health password reset code"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.sms]
+enable_signup = false
+
+# D-56: fixed dev-test OTP numbers — a known number always accepts a known code, with NO SMS sent
+# and NO gateway needed. This is NOT a stub (ENGINEERING.md §2.1): the phone-OTP flow is built complete;
+# only the delivery channel swaps to a real SMS gateway (config-only) when the founder supplies the
+# credential. The kDebugMode debug-menu "last OTP" surface (D-56c) shows these so the tester need not
+# read this file. These are dev-only fixtures, not secrets.
+[auth.sms.test_otp]
+"+923001234567" = "123456"
+"+923009999999" = "000000"
+
+# D-50 / AUTH-10: TOTP two-factor enabled (enroll + verify) so staff can register an authenticator
+# app and satisfy the AAL2 challenge. No external credential needed (unlike SMS). CLOUD-PORTABILITY:
+# config.toml is LOCAL only — on wumi-health-dev this same toggle is set via the Supabase dashboard
+# (Authentication → Multi-Factor Auth → TOTP) / Management API during the cloud pass (same pattern as
+# the custom-access-token hook below).
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+# D-37 / Pattern 2: the custom access-token hook injects the coarse role + perm_version + status into
+# app_metadata (cosmetic routing claim). The function is public.custom_access_token_hook (migration
+# 009); it reads authz.user_coarse_roles, which the signup trigger (migration 012) populates
+# atomically so the hook can never fire on a roleless user.
+[auth.hook.custom_access_token]
+enabled = true
+uri = "pg-functions://postgres/public/custom_access_token_hook"
+
+[realtime]
+enabled = true
+
+[analytics]
+enabled = false

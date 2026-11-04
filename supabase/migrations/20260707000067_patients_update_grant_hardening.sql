@@ -1,0 +1,32 @@
+-- Migration 067 (Phase 4, Plan 04-09 HARDENING) — close the record_sharing_posture step-up
+-- BYPASS (adversarial security-audit HIGH finding, 2026-07-09).
+--
+-- ── The leak ──────────────────────────────────────────────────────────────────────────────────
+-- api_set_record_sharing_posture (…0065) correctly bcrypt-verifies a step-up before flipping the
+-- per-patient Private/Open sharing posture. BUT record_sharing_posture is a plain column on
+-- public.patients, whose …0020 grant was TABLE-WIDE (`GRANT SELECT, UPDATE`) alongside a self-row
+-- UPDATE RLS policy. RLS `WITH CHECK` constrains WHICH ROW, not WHICH COLUMN — so a client could
+-- bypass the step-up entirely with a direct PostgREST write:
+--     supabase.from('patients').update({record_sharing_posture: 'open'}).eq('id', myId)
+-- flipping Private→Open (the whole cross-facility record then exposed to every treating provider)
+-- with NO password re-proof. The same table-wide grant also let the client directly rewrite
+-- card_token / given_name / family_name / gender / birth_date / managing_organization — every one
+-- of which is supposed to be RPC-managed (api_regenerate_card_token, api_save_patient_identity, …).
+--
+-- ── The fix (least-privilege column grant) ─────────────────────────────────────────────────────
+-- The ONLY column a client legitimately self-UPDATEs directly is `fhir_extensions` (the profile
+-- emergency-contact self-edit — lib/features/profile/data/profile_repository.dart:135, a read-
+-- modify-write of the jsonb). EVERYTHING else flows through SECURITY DEFINER RPCs, which run as the
+-- table owner and are UNAFFECTED by the `authenticated` grant. So scope the authenticated UPDATE
+-- grant to `fhir_extensions` ONLY: a direct UPDATE of record_sharing_posture (or card_token, or any
+-- demographic) now fails `permission denied for column …`, binding the step-up to its RPC (the
+-- DF-49 lesson — bind the control to the mutation, and test the bypass, not just the mechanics).
+-- SELECT stays table-wide (the client must still READ record_sharing_posture for the toggle's
+-- current value + read own demographics). Portable standard SQL (D-02): applies identically on
+-- cloud (part of the 04-12 db push to wumi-health-dev).
+--
+-- Depends on: …0020 (public.patients + the table-wide grant this REVOKEs), …0065 (the
+-- record_sharing_posture column + api_set_record_sharing_posture whose step-up this now enforces).
+
+REVOKE UPDATE ON public.patients FROM authenticated;
+GRANT UPDATE (fhir_extensions) ON public.patients TO authenticated;

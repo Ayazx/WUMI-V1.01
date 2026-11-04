@@ -1,0 +1,23 @@
+-- Migration 086 — fix ambiguous authz.record_security_event overload (sqlState 42725)
+--
+-- BUG (pre-existing; found via `supabase db lint` during the Phase-5 backend spine, NOT introduced
+-- by any labs migration): migration 027 added a 4-arg overload
+--   authz.record_security_event(text, jsonb, inet, uuid)
+-- alongside the original 3-arg (text, jsonb, inet) from migration 013. BOTH have every parameter
+-- defaulted, so ANY 3-arg call matches BOTH candidates and Postgres raises 42725 ("function ... is
+-- not unique") at runtime. The only 3-arg caller is public.api_record_security_event's
+--   RETURN authz.record_security_event(p_event_type, p_metadata, NULL);   (migration 014)
+-- so that public wrapper was latently broken — it would throw the instant a client invoked it. No
+-- pgTAP exercised the wrapper, so the suite stayed green over the break (the security_event_rpc_test
+-- added alongside this migration closes that gap).
+--
+-- ROOT FIX (matches migration 027's documented intent — "gains an optional p_target_user_id … so
+-- every EXISTING call keeps working"): DROP the now-redundant 3-arg overload. The 4-arg overload is a
+-- strict superset — a 3-arg call resolves to it with p_target_user_id defaulting to NULL, and its body
+-- does `v_user_id := COALESCE(p_target_user_id, auth.uid())`, i.e. the caller — byte-for-byte the same
+-- security_events row the 3-arg version wrote. Semantics, the actor captured, and the write are
+-- unchanged; only the ambiguity is removed.
+--
+-- Portable standard SQL (D-02): idempotent; no secrets. Depends on migrations 013 + 027.
+
+DROP FUNCTION IF EXISTS authz.record_security_event(text, jsonb, inet);

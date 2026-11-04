@@ -1,0 +1,4 @@
+# Supabase pgTAP test directory
+# Every new migration that adds RLS or critical schema is accompanied by a test here.
+# Run via: supabase test db
+# First test arrives in Plan 02 (RLS + audit schema).

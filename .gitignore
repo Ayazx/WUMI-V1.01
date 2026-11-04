@@ -1,0 +1,80 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Local scratch written by the race/mutation harnesses in supabase/tests/race/
+# (an explicit absolute path rather than a bare /tmp, so one interpreter owns it).
+# Safe to delete at any time.
+/.scratch/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/build/
+
+# Wumi Health — secret config files (NEVER commit these)
+# Deny by PATTERN, not by name. This used to list dev/staging/prod explicitly,
+# which meant any NEW config name — config/cloud.json for the wumi-health-dev
+# smoke, say — was committable, and the file that leaks a key is by definition
+# the one nobody added to a list. Allow-list the one placeholder instead.
+config/*.json
+!config/example.json
+
+# Drift web runtime artifacts (binary; downloaded by scripts/download_drift_web.sh)
+web/sqlite3.wasm
+web/drift_worker.js
+
+# Flutter plugins
+.flutter-plugins
+
+# Supabase CLI local runtime state (machine-local; never committed)
+# Created by `supabase start` / `db reset` / `test db` against the local Docker stack.
+supabase/.branches/
+supabase/.temp/
+
+# Patrol E2E harness (DF-40 / Plan 02-08): patrol_test/ is Patrol's own
+# machine-generated test bundle (its own file header says "DO NOT COMMIT TO
+# VERSION CONTROL" — it bakes in absolute local filesystem paths per-machine).
+# Regenerated automatically by `patrol test`/`patrol build`; never hand-edited.
+patrol_test/
+
+# Kotlin compiler session files (Gradle build artifact, never source)
+android/.kotlin/

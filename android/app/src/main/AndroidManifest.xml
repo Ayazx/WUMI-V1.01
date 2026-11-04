@@ -1,0 +1,102 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Biometric unlock + step-up re-auth (AUTH-11 / local_auth). USE_BIOMETRIC
+         covers API 28+; USE_FINGERPRINT is the API 23-27 fallback the plugin
+         needs (01-RESEARCH.md). minSdk is already 24 (Flutter default), so the
+         BiometricPrompt path is available. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- Camera (Phase 4 / 04-01, ENC-01 + DF-45). Used by mobile_scanner (QR scan
+         of a patient health-card / provider badge) and image_picker's camera source
+         (patient photo D4-09 + report-image capture D4-29). Runtime permission is
+         requested by the plugins; the manifest declaration is required. file_picker
+         needs NO permission (it uses the system SAF document picker). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Appointment reminders (Phase 7 / 07-15, D7-39b, APPT-03). The device
+         schedules its own local notifications with zonedSchedule so a reminder
+         fires on the lock screen with the app closed; a database row cannot wake
+         a sleeping phone, which is why this exists alongside the pg_cron server
+         half. No credential of any kind — everything is on-device.
+
+         POST_NOTIFICATIONS  — Android 13+ runtime prompt; nothing posts without it.
+         RECEIVE_BOOT_COMPLETED — the plugin re-registers pending alarms after a
+             reboot. Without it every scheduled reminder is silently lost on restart.
+         SCHEDULE_EXACT_ALARM — Android 14 sets this to DENIED BY DEFAULT, so it is
+             requested at runtime and a refusal degrades to an inexact alarm
+             (AndroidScheduleMode.inexactAllowWhileIdle). A refusal NEVER drops the
+             reminder; the few minutes of slack are stated in the surface-9 copy.
+
+         ⚠ The alarm-clock-grade sibling permission — the one that would let us skip
+         that prompt — is DELIBERATELY NOT DECLARED. Google Play restricts it to
+         alarm-clock and calendar apps and reviews the declaration; an appointment
+         reminder is a reminder, so declaring it would risk the listing for a few
+         minutes of precision. See 07-UI-SPEC.md § Registry Safety and
+         07-RESEARCH.md LBF-2. Its absence is an implementer gate; do not add it, and
+         do not spell its name in this file (a gate whose needle can match its own
+         documentation reports a false RED). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <application
+        android:label="@string/app_name"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+        <!-- flutter_local_notifications 22.2.0 receivers (07-RESEARCH LBF-2 /
+             Code Example 7, quoted from the plugin README). The first delivers a
+             scheduled notification; the second re-registers every pending alarm
+             after a reboot or an app update — Android drops all alarms on both
+             events, so without this receiver a reminder scheduled last night is
+             gone after a restart and nothing tells the patient.
+             android:exported="false" — these are ours; no other app may trigger them. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

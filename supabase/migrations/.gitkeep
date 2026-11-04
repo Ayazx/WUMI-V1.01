@@ -1,0 +1,4 @@
+# Supabase migrations directory
+# Every schema change is a migration file here (NEVER modify existing migrations).
+# Apply via: supabase db reset (local) or supabase db push (cloud)
+# Gate: CI runs supabase db reset + supabase test db on every PR (Plan 05)
