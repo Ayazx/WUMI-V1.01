@@ -253,7 +253,11 @@ SELECT is(
         'rxnorm_atc_class', 'formulary_ingredients', 'drug_interactions', 'allergen_cross_map',
         'practitioner_availability', 'practitioner_availability_overrides', 'availability_delegates',
         'specialties', 'practitioner_specialties',
-        'reminder_preferences', 'appointment_reminders', 'provider_notification_ledger'
+        'reminder_preferences', 'appointment_reminders', 'provider_notification_ledger',
+        -- Engine 1 money tables: written ONLY by the audited DEFINER RPCs in
+        -- …0131 (each transition inserts its own authz.audit_log row), never by
+        -- a client. Allow-listed for the same reason as `notifications`.
+        'invoices', 'invoice_lines', 'payments', 'service_catalog'
       )
       AND NOT EXISTS (
         SELECT 1
@@ -379,7 +383,11 @@ SELECT ok(
         'rxnorm_atc_class', 'formulary_ingredients', 'drug_interactions', 'allergen_cross_map',
         'practitioner_availability', 'practitioner_availability_overrides', 'availability_delegates',
         'specialties', 'practitioner_specialties',
-        'reminder_preferences', 'appointment_reminders', 'provider_notification_ledger'
+        'reminder_preferences', 'appointment_reminders', 'provider_notification_ledger',
+        -- Engine 1 money tables: written ONLY by the audited DEFINER RPCs in
+        -- …0131 (each transition inserts its own authz.audit_log row), never by
+        -- a client. Allow-listed for the same reason as `notifications`.
+        'invoices', 'invoice_lines', 'payments', 'service_catalog'
       )
       AND NOT EXISTS (
         SELECT 1

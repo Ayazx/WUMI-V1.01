@@ -1772,3 +1772,37 @@ BEGIN
      NULL, NULL, v_doc_uid, NULL)
   ON CONFLICT (id) DO NOTHING;
 END $$;
+
+-- ── Engine 1 · price list (dev fixture for the billing slice) ───────────────
+INSERT INTO public.service_catalog
+  (id, organization_id, code, display, category, unit_price, currency)
+VALUES
+  ('c1000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000c1',
+   'CONSULT-OPD','Outpatient consultation','consultation',1500.00,'PKR'),
+  ('c1000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-0000000000c1',
+   'LAB-CBC','Complete blood count','lab',800.00,'PKR'),
+  ('c1000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000c1',
+   'LAB-HBA1C','HbA1c','lab',1200.00,'PKR'),
+  ('c1000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-0000000000c1',
+   'PHARM-METF500','Metformin 500mg (30 tablets)','pharmacy',350.00,'PKR'),
+  ('c1000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-0000000000c1',
+   'PROC-ECG','Electrocardiogram','procedure',1000.00,'PKR')
+ON CONFLICT (id) DO NOTHING;
+
+-- ── Dev-only TOTP enrollment ────────────────────────────────────────────────
+-- Staff roles require a second factor, so a freshly reset stack would lock every
+-- seeded staff account out. These are FIXED dev secrets (never use in a hosted
+-- project); scripts/dev_totp_codes.sh prints the live code for each.
+INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, secret, created_at, updated_at)
+SELECT v.factor_id::uuid, u.id, 'dev-authenticator', 'totp', 'verified', v.secret, now(), now()
+FROM (VALUES
+  ('doctor@wumihealth.dev',         'f0000000-0000-0000-0000-000000000001', 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'),
+  ('nurse@wumihealth.dev',          'f0000000-0000-0000-0000-000000000002', 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU'),
+  ('clinic.admin@wumihealth.dev',   'f0000000-0000-0000-0000-000000000003', 'MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK'),
+  ('hospital.admin@wumihealth.dev', 'f0000000-0000-0000-0000-000000000004', 'NBSWY3DPEB3W64TMMQNBSWY3DPEB3W64'),
+  ('superadmin@wumihealth.dev',     'f0000000-0000-0000-0000-000000000005', 'ONSWG4TFOQXC2LTPONSWG4TFOQXC2LTP'),
+  ('lab.tech@wumihealth.dev',       'f0000000-0000-0000-0000-000000000006', 'PFSXG5DJNZSXG5DJNZSXG5DJNZSXG5DJ'),
+  ('pharmacist@wumihealth.dev',     'f0000000-0000-0000-0000-000000000007', 'QFSXG5DJNZSXG5DJNZSXG5DJNZSXG5DJ')
+) AS v(email, factor_id, secret)
+JOIN auth.users u ON u.email = v.email
+ON CONFLICT (id) DO NOTHING;

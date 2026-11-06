@@ -343,7 +343,7 @@ SELECT is(
 -- SECURITY DEFINER RPC reads auth.uid() from the claims GUC; the authenticated role
 -- lacks USAGE on the locked-down authz schema — same pattern as tests 3/4/11).
 
--- 16. admin1 grants billing.manage (which it does NOT hold) to the clinic target →
+-- 16. admin1 grants medication_dispense.write (which it does NOT hold) to the clinic target →
 --     subset-of-own violation → cannot_grant_unheld_permission (P0001). This is the
 --     core AUTHZ-06 assertion (an admin cannot escalate beyond their own grants).
 RESET ROLE;
@@ -351,10 +351,10 @@ SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated","app_metadata":{"role":"hospital_admin"}}', true);
 SELECT throws_ok(
   $$SELECT authz.admin_set_override(
-      'a0000000-0000-0000-0000-000000000008','billing.manage','grant', NULL)$$,
+      'a0000000-0000-0000-0000-000000000008','medication_dispense.write','grant', NULL)$$,
   'P0001',
   'cannot_grant_unheld_permission',
-  '(16) AUTHZ-06 admin cannot grant a permission they do not hold (subset-of-own) — billing.manage grant rejected'
+  '(16) AUTHZ-06 admin cannot grant a permission they do not hold (subset-of-own) — medication_dispense.write grant rejected'
 );
 
 -- 17. admin1 grants users.view (which it DOES hold, via the hospital_admin role +
