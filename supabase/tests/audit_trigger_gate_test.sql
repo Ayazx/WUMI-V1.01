@@ -257,7 +257,9 @@ SELECT is(
         -- Engine 1 money tables: written ONLY by the audited DEFINER RPCs in
         -- …0131 (each transition inserts its own authz.audit_log row), never by
         -- a client. Allow-listed for the same reason as `notifications`.
-        'invoices', 'invoice_lines', 'payments', 'service_catalog'
+        'invoices', 'invoice_lines', 'payments', 'service_catalog',
+        -- Engine 2 ledger: written only by authz.accrue_rail_fee from the payment RPC.
+        'rails_entries', 'rail_rates'
       )
       AND NOT EXISTS (
         SELECT 1
@@ -387,7 +389,9 @@ SELECT ok(
         -- Engine 1 money tables: written ONLY by the audited DEFINER RPCs in
         -- …0131 (each transition inserts its own authz.audit_log row), never by
         -- a client. Allow-listed for the same reason as `notifications`.
-        'invoices', 'invoice_lines', 'payments', 'service_catalog'
+        'invoices', 'invoice_lines', 'payments', 'service_catalog',
+        -- Engine 2 ledger: written only by authz.accrue_rail_fee from the payment RPC.
+        'rails_entries', 'rail_rates'
       )
       AND NOT EXISTS (
         SELECT 1
