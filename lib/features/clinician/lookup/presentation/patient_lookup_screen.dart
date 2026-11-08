@@ -361,10 +361,12 @@ class LookupResultCard extends ConsumerWidget {
     final parts = <String>[];
     final age = _ageFrom(result.birthDate);
     if (age != null) parts.add('$age');
-    if (result.gender != null && result.gender!.isNotEmpty)
+    if (result.gender != null && result.gender!.isNotEmpty) {
       parts.add(result.gender!);
-    if (result.appId != null)
+    }
+    if (result.appId != null) {
       parts.add(l10n.clinicianLookupAppId(result.appId!));
+    }
     return parts.join(' · ');
   }
 }
@@ -373,8 +375,9 @@ int? _ageFrom(DateTime? dob) {
   if (dob == null) return null;
   final now = DateTime.now();
   var age = now.year - dob.year;
-  if (now.month < dob.month || (now.month == dob.month && now.day < dob.day))
+  if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
     age--;
+  }
   return age < 0 ? null : age;
 }
 

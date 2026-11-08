@@ -1004,8 +1004,9 @@ class _LabResultEntryScreenState extends ConsumerState<LabResultEntryScreen> {
   }
 
   String? _numericValidator(AppLocalizations l10n, String? v) {
-    if (v == null || v.trim().isEmpty)
+    if (v == null || v.trim().isEmpty) {
       return null; // empty is allowed (not entered)
+    }
     return num.tryParse(v.trim()) == null ? l10n.labResultInvalidNumber : null;
   }
 
