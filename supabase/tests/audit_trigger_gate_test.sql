@@ -259,7 +259,13 @@ SELECT is(
         -- a client. Allow-listed for the same reason as `notifications`.
         'invoices', 'invoice_lines', 'payments', 'service_catalog',
         -- Engine 2 ledger: written only by authz.accrue_rail_fee from the payment RPC.
-        'rails_entries', 'rail_rates'
+        'rails_entries', 'rail_rates',
+        -- Identity provider/service registry (…0133): which provider may verify, and
+        -- which operation of it is enabled. ZERO patient data, no write grant to any
+        -- client role, written only by the migration seed. The event table
+        -- identity_verifications is NOT allow-listed — it carries a patient id and a
+        -- verification outcome and therefore has the audit trigger attached.
+        'identity_providers', 'identity_services'
       )
       AND NOT EXISTS (
         SELECT 1
@@ -391,7 +397,13 @@ SELECT ok(
         -- a client. Allow-listed for the same reason as `notifications`.
         'invoices', 'invoice_lines', 'payments', 'service_catalog',
         -- Engine 2 ledger: written only by authz.accrue_rail_fee from the payment RPC.
-        'rails_entries', 'rail_rates'
+        'rails_entries', 'rail_rates',
+        -- Identity provider/service registry (…0133): which provider may verify, and
+        -- which operation of it is enabled. ZERO patient data, no write grant to any
+        -- client role, written only by the migration seed. The event table
+        -- identity_verifications is NOT allow-listed — it carries a patient id and a
+        -- verification outcome and therefore has the audit trigger attached.
+        'identity_providers', 'identity_services'
       )
       AND NOT EXISTS (
         SELECT 1
