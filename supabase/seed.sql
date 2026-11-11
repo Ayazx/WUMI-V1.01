@@ -1806,3 +1806,20 @@ FROM (VALUES
 ) AS v(email, factor_id, secret)
 JOIN auth.users u ON u.email = v.email
 ON CONFLICT (id) DO NOTHING;
+
+-- ── Engine 1 · a deterministic issued invoice (a11y + e2e fixture, G-21) ────
+-- Fixed ids so /billing/<id> can be asserted by a browser test. Written directly
+-- (seed runs as postgres) because invoices are otherwise RPC-only.
+INSERT INTO public.invoices
+  (id, organization_id, patient_id, number, status, currency, subtotal, total, amount_paid, issued_at)
+VALUES
+  ('b1000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000c1',
+   'e0000000-0000-0000-0000-0000000000d1','INV-SEED-00001','issued','PKR',1500.00,1500.00,0,now())
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.invoice_lines
+  (id, invoice_id, service_id, description, quantity, unit_price, amount)
+VALUES
+  ('b2000000-0000-0000-0000-000000000001','b1000000-0000-0000-0000-000000000001',
+   'c1000000-0000-0000-0000-000000000001','Outpatient consultation',1,1500.00,1500.00)
+ON CONFLICT (id) DO NOTHING;
