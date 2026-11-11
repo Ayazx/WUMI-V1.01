@@ -46,7 +46,7 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 -- plan(N) is COUNTED (grep -cE '^SELECT (ok|is|throws_ok|lives_ok|results_eq|has_function)\('),
 -- never remembered from the draft (M-014).
-SELECT plan(71);
+SELECT plan(72);
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- Fixtures (self-contained → cloud-portable). Prefix `7d…`.
