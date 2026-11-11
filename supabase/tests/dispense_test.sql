@@ -925,6 +925,17 @@ SELECT results_eq(
   'substrate the D6-17 correction affordance needs. The correction RPC is reachable end-to-end only '
   'because this id is surfaced; 61 proves the read (and so these ids) is org-scoped');
 
+-- 60c. ══ PRESCRIBED UNIT ══ The draft carries the unit the prescriber wrote the dose in, so the
+--      dispense screen never has to read medication_requests itself (RLS refuses that to a
+--      pharmacist, which made every workstation dispense fail on `unit_mismatch`). The fixture
+--      declares no dose unit, so the key must EXIST and be NULL — not absent, and not invented.
+SELECT results_eq(
+  $$SELECT (r ? 'prescribed_unit'), (r ->> 'prescribed_unit') IS NULL
+      FROM (SELECT public.api_get_dispense_draft('7d000000-0000-0000-0000-00000000000f') AS r) s$$,
+  $$VALUES (true, true)$$,
+  '(60c) the draft exposes prescribed_unit (NULL when the script declares none) — the authorised '
+  'source the workstation dispense form reads instead of the RLS-refused table read');
+
 -- 61. DENY: a non-holding pharmacy cannot read the draft (bypass-tested, not just the happy path).
 RESET ROLE;
 SET LOCAL ROLE authenticated;
