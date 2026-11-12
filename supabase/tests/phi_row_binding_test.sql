@@ -1,7 +1,7 @@
 -- G-79 — the generic row binder, proven on encounters before it is spread to the other 14 columns.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(5);
+SELECT plan(7);
 
 -- (1) A write through the column lands BOUND: the plaintext now carries this row's tag.
 UPDATE public.encounters
@@ -54,6 +54,34 @@ SELECT is(
    FROM (SELECT 1) x),
   'wumi1',
   '(5) the stored envelope is the wumi1 form, not a bare ciphertext');
+
+-- (6) A LEGACY unbound row — written while the trigger was off — is bound by the backfill's
+--     re-assign, not refused. This is the only shape the backfill has to handle, and it is the one
+--     that cannot be produced through the normal write path.
+SET LOCAL session_replication_role = replica;
+UPDATE public.encounters
+   SET note_cipher = authz.encrypt_phi('legacy unbound')
+ WHERE id = 'ec000000-0000-0000-0000-0000000000d4';
+SET LOCAL session_replication_role = origin;
+
+SELECT is(
+  (SELECT split_part(extensions.pgp_sym_decrypt(
+            note_cipher,
+            (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'phi_dek_v1')), '.', 1)
+   FROM public.encounters WHERE id = 'ec000000-0000-0000-0000-0000000000d4'),
+  'legacy unbound',
+  '(6) SETUP: a row written with the trigger off is genuinely unbound');
+
+UPDATE public.encounters SET note_cipher = note_cipher
+ WHERE id = 'ec000000-0000-0000-0000-0000000000d4';
+
+SELECT is(
+  (SELECT split_part(extensions.pgp_sym_decrypt(
+            note_cipher,
+            (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'phi_dek_v1')), '.', 1)
+   FROM public.encounters WHERE id = 'ec000000-0000-0000-0000-0000000000d4'),
+  'wumi1',
+  '(7) the backfill re-assign binds a legacy row in place, and readers still see the plaintext');
 
 SELECT * FROM finish();
 ROLLBACK;

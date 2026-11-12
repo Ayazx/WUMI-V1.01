@@ -159,7 +159,7 @@ begin
      order by c.table_name, c.column_name
   loop
     execute format(
-      'select count(*), count(*) filter (where split_part(extensions.pgp_sym_decrypt(%1$I, $1), %2$L, 1) = %3$L) from public.%4$I',
+      'select count(*) filter (where %1$I is not null), count(*) filter (where %1$I is not null and split_part(extensions.pgp_sym_decrypt(%1$I, $1), %2$L, 1) = %3$L) from public.%4$I',
       r.column_name, '.', 'wumi1', r.table_name)
       into v_t, v_b using v_key;
 
