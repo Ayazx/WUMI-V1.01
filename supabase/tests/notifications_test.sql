@@ -218,10 +218,10 @@ VALUES
    'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
    authz.encrypt_phi('r'),'lab','global','7a000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001', now()),
   ('75000000-0000-0000-0000-000000000002','7b000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000009','7e000000-0000-0000-0000-000000000001','active','order',
-   'http://loinc.org','58410-2','CBC panel - Blood by Automated count',
+   'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
    authz.encrypt_phi('c'),'lab','global','7a000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001', now()),
   ('75000000-0000-0000-0000-000000000003','7b000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000009',NULL,'active','order',
-   'http://loinc.org','24331-1','Lipid 1996 panel - Serum or Plasma',
+   'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
    authz.encrypt_phi('s'),'lab','global','7a000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001', now());
 
 -- As the lab tech: enter one result per order, then publish each.

@@ -74,6 +74,16 @@ VALUES
    'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
    authz.encrypt_phi('Metabolic workup'),'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '2 hours');
 
+-- A second order, for the coded-value case below. G-67 refuses an analyte the panel does not contain,
+-- and the metabolic panel has no codeable analyte: HBsAg is its own single-analyte panel (5195-3).
+INSERT INTO public.service_requests
+  (id, patient_id, organization_id, encounter_id, status, intent, code_system, code_code, code_display,
+   fulfillment_actor, visibility_scope, accepted_by, accepted_by_org, authored_on)
+VALUES
+  ('55000000-0000-0000-0000-0000000000a2','5b000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000009','5e000000-0000-0000-0000-000000000001','active','order',
+   'http://loinc.org','5195-3','Hepatitis B surface antigen',
+   'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '2 hours');
+
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (a) C4 — api_get_or_create_lab_diagnostic_report (idempotent draft + specimen + DENY).
 -- ══════════════════════════════════════════════════════════════════════════════
@@ -193,9 +203,13 @@ SELECT set_config('wumi.obs_ovr',
     'U/L', 10, 40, 'U/L', false, 'H', NULL)::text, true);
 
 -- CODED (C15) → HBsAg value_type='codeable' with the seeded urn:wumi:lab-answer 'reactive' answer.
+-- It rides its own order (5195-3) because HBsAg is not an analyte of the metabolic panel (G-67).
+SELECT set_config('wumi.rpt_coded',
+  public.api_get_or_create_lab_diagnostic_report(
+    '55000000-0000-0000-0000-0000000000a2', NULL, NULL, NULL)::text, true);
 SELECT set_config('wumi.obs_coded',
   public.api_upsert_result_observation(
-    '55000000-0000-0000-0000-0000000000a1', current_setting('wumi.rpt')::uuid,
+    '55000000-0000-0000-0000-0000000000a2', current_setting('wumi.rpt_coded')::uuid,
     'http://loinc.org','5195-3','HBsAg', 'codeable', NULL, NULL, NULL, NULL,
     'urn:wumi:lab-answer','reactive','Reactive',
     NULL, NULL, NULL, NULL, false, NULL, NULL)::text, true);

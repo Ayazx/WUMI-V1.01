@@ -65,7 +65,12 @@ VALUES
 -- o2 — a second CMP ACCEPTED by Lab A, whose draft report stays EMPTY (the no-regression case).
   ('55000000-0000-0000-0000-0000000000a2','5b000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000009','5e000000-0000-0000-0000-000000000001','active','order',
    'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
-   authz.encrypt_phi('Follow-up panel'),'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '1 hour');
+   authz.encrypt_phi('Follow-up panel'),'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '1 hour'),
+-- o3 — HBsAg's own single-analyte panel. G-67 refuses an analyte the ordered panel does not
+-- contain, and the metabolic panel has no codeable analyte.
+  ('55000000-0000-0000-0000-0000000000a3','5b000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000009','5e000000-0000-0000-0000-000000000001','active','order',
+   'http://loinc.org','5195-3','Hepatitis B surface antigen',
+   authz.encrypt_phi('Hepatitis screen'),'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '30 minutes');
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Seed the draft: as Lab A, create both reports + enter TWO observations on o1's report
@@ -87,9 +92,11 @@ SELECT public.api_upsert_result_observation(
   'http://loinc.org','1558-6','Glucose', 'quantity', 60, NULL, NULL, NULL, NULL, NULL, NULL,
   'mg/dL', 70, 99, 'mg/dL', false, NULL, 'Repeat fasting glucose recommended');
 
--- HBsAg coded (value_type='codeable', the seeded 'reactive' answer).
+-- HBsAg coded (value_type='codeable', the seeded 'reactive' answer) on its own order's report.
+SELECT set_config('wumi.rpt3',
+  public.api_get_or_create_lab_diagnostic_report('55000000-0000-0000-0000-0000000000a3', NULL, NULL, NULL)::text, true);
 SELECT public.api_upsert_result_observation(
-  '55000000-0000-0000-0000-0000000000a1', current_setting('wumi.rpt')::uuid,
+  '55000000-0000-0000-0000-0000000000a3', current_setting('wumi.rpt3')::uuid,
   'http://loinc.org','5195-3','HBsAg', 'codeable', NULL, NULL, NULL, NULL,
   'urn:wumi:lab-answer','reactive','Reactive',
   NULL, NULL, NULL, NULL, false, NULL, NULL);
@@ -101,11 +108,12 @@ SELECT set_config('wumi.draft',
   public.api_get_lab_result_draft(current_setting('wumi.rpt')::uuid)::text, true);
 RESET ROLE;
 
--- 1. exactly the TWO entered observations come back (the grid re-hydrates its rows).
+-- 1. exactly the ONE entered observation comes back for this report (the grid re-hydrates its rows).
+--    The coded HBsAg line lives on its own order's report (G-67), read in assertion 3.
 SELECT is(
   jsonb_array_length(current_setting('wumi.draft')::jsonb),
-  2,
-  '(1) ALLOW: the holding lab reads back its 2 entered draft observations');
+  1,
+  '(1) ALLOW: the holding lab reads back its entered draft observation');
 
 -- 2. the glucose line re-hydrates fully: value 60, unit mg/dL, auto-interpretation L, and the
 --    per-analyte note DECRYPTS to plaintext (the RPC decrypts note_cipher for the author).
@@ -122,10 +130,11 @@ SELECT ok(
   ),
   '(2) the glucose line re-hydrates: 60 mg/dL, range 70–99, interp L, and note DECRYPTS to plaintext');
 
--- 3. the coded HBsAg line re-hydrates as codeable with its reactive answer (C15).
+-- 3. the coded HBsAg line re-hydrates as codeable with its reactive answer (C15), from its own report.
 SELECT ok(
   EXISTS (
-    SELECT 1 FROM jsonb_array_elements(current_setting('wumi.draft')::jsonb) e
+    SELECT 1 FROM jsonb_array_elements(
+      public.api_get_lab_result_draft(current_setting('wumi.rpt3')::uuid)) e
     WHERE e->>'code' = '5195-3'
       AND e->>'value_type' = 'codeable'
       AND e->>'value_codeable_system' = 'urn:wumi:lab-answer'
