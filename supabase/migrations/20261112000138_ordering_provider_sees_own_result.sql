@@ -15,6 +15,25 @@
 -- tested, rather than being re-expressed at each projection.
 -- ════════════════════════════════════════════════════════════════════════════════════════════════════
 
+create or replace function authz.ordered_by_caller(p_service_request_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select exists (
+    select 1
+      from public.service_requests sr
+      join public.encounters e on e.id = sr.encounter_id
+     where sr.id = p_service_request_id
+       and e.recorded_by = (select auth.uid())
+  );
+$$;
+
+revoke all on function authz.ordered_by_caller(uuid) from public, anon;
+grant execute on function authz.ordered_by_caller(uuid) to authenticated;
+
 CREATE OR REPLACE FUNCTION public.api_get_clinician_summary(
   p_patient_id     uuid,
   p_correlation_id uuid DEFAULT NULL,
