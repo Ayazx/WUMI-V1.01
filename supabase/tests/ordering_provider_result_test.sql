@@ -5,7 +5,7 @@
 -- smallest fixture that expresses the rule and removes it with the transaction.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(6);
+SELECT plan(8);
 
 -- Fixture: an order on encounter d4 — recorded by doctor@ (…0002) — plus the released report against
 -- it. Inserted as the migration role, which is how a lab's write reaches the database.
@@ -86,6 +86,40 @@ SELECT ok(
      FROM public.diagnostic_reports dr
     WHERE dr.id = 'f2000000-0000-0000-0000-000000000001'),
   '(6) a released report is never nameless');
+
+
+-- (7) The VALUES of that report reach the same clinician. …0141: an observation carries the lab's
+--     organization_id, so the rule that admitted the report had to admit its numbers too.
+INSERT INTO public.observations
+  (patient_id, diagnostic_report_id, organization_id, status, code_system, code_code,
+   code_display, value_type, value_quantity, value_unit,
+   reference_range_low, reference_range_high, reference_range_unit, interpretation, effective_time)
+VALUES ('e0000000-0000-0000-0000-0000000000d1', 'f2000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-0000000000fa', 'final', 'http://loinc.org', '718-7',
+        'Hemoglobin', 'quantity', 9.1, 'g/dL', 13.5, 17.5, 'g/dL', 'L', now());
+
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+      FROM jsonb_array_elements(
+             public.api_get_clinician_summary('e0000000-0000-0000-0000-0000000000d1')
+               -> 'summary' -> 'recent_results') r
+     WHERE r ->> 'code_display' = 'Hemoglobin'
+       AND (r ->> 'value_quantity')::numeric = 9.1
+       AND r ->> 'interpretation' = 'L'),
+  '(7) the ordering clinician reads the value AND the abnormal flag, not just the report name');
+
+-- (8) NEGATIVE: the same rule does not hand the values to anyone else.
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'lab.admin@wumihealth.dev'))::text, true);
+
+SELECT is(
+  authz.ordered_by_report('f2000000-0000-0000-0000-000000000001'),
+  false,
+  '(8) DENY: ordered_by_report is false for a clinician who did not record the encounter');
 
 SELECT * FROM finish();
 ROLLBACK;
