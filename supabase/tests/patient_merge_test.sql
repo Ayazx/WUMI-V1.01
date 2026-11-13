@@ -5,7 +5,7 @@
 -- half-merged pair in front of every demo.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(17);
+SELECT plan(19);
 
 -- ── Fixtures ──────────────────────────────────────────────────────────────────────────────────────
 -- One clinic. An administrator who holds patient.merge there, a doctor who does not, and two records
@@ -45,9 +45,8 @@ VALUES ('9e000000-0000-0000-0000-000000000001','9d000000-0000-0000-0000-00000000
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','9b000000-0000-0000-0000-000000000001')::text, true);
 SELECT ok(
-  (SELECT authz.has_patient_access('9d000000-0000-0000-0000-000000000001', null))
-  AND (SELECT authz.has_permission('patient.merge','9a000000-0000-0000-0000-000000000001')),
-  '(1) SETUP: the administrator can read the survivor and holds patient.merge at the clinic');
+  (SELECT authz.has_permission('patient.merge','9a000000-0000-0000-0000-000000000001')),
+  '(1) SETUP: the administrator holds patient.merge at the clinic');
 
 -- ── (2)-(4) REFUSALS ─────────────────────────────────────────────────────────────────────────────
 SELECT throws_ok(
@@ -156,25 +155,39 @@ SELECT ok(
      WHERE e.id = '9e000000-0000-0000-0000-000000000001'),
   '(14) listing visits by the merged id returns the survivor''s visit — the chart is not half a chart');
 
--- ── (15)-(17) UNMERGE ───────────────────────────────────────────────────────────────────────────
+-- ── (15)-(16) FINDING THE DUPLICATE, WITHOUT WIDENING THE CLINICAL LOOKUP ────────────────────────
+SELECT is(
+  public.api_find_patient_for_merge('MRG-DUPLICATE') ->> 'id',
+  '9d000000-0000-0000-0000-000000000002',
+  '(15) an administrator resolves a duplicate by app id — the lookup api_lookup_patient refuses them');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub','9b000000-0000-0000-0000-000000000002')::text, true);
+SELECT throws_ok(
+  $$SELECT public.api_find_patient_for_merge('MRG-DUPLICATE')$$,
+  'P0001', 'not_authorized',
+  '(16) DENY: a clinician without patient.merge cannot use the merge lookup either');
+
+-- ── (17)-(19) UNMERGE ───────────────────────────────────────────────────────────────────────────
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','9b000000-0000-0000-0000-000000000001')::text, true);
 SELECT throws_ok(
   $$SELECT public.api_unmerge_patient('9d000000-0000-0000-0000-000000000001', 'not merged')$$,
   'P0001', 'not_merged',
-  '(15) DENY: unmerge on a record that was never merged');
+  '(17) DENY: unmerge on a record that was never merged');
 
 SELECT is(
   public.api_unmerge_patient('9d000000-0000-0000-0000-000000000002', 'wrong Ayesha — two patients')
     ->> 'unmerged',
   'true',
-  '(16) ALLOW: the administrator undoes the merge');
+  '(18) ALLOW: the administrator undoes the merge');
 
 SELECT is(
   public.patient_root('9d000000-0000-0000-0000-000000000002'),
   '9d000000-0000-0000-0000-000000000002'::uuid,
-  '(17) after unmerge the record resolves to itself again — nothing was lost on the way');
+  '(19) after unmerge the record resolves to itself again — nothing was lost on the way');
 
 SELECT * FROM finish();
 ROLLBACK;
