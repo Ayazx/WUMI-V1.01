@@ -30,7 +30,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(26);
+SELECT plan(27);
 
 -- ── Real seam anchors (flipped GREEN by Plan 04-04) ─────────────────────────
 SELECT ok(
@@ -278,6 +278,16 @@ SELECT ok(
           WHERE t.tgrelid = 'public.encounter_addenda'::regclass
             AND n.nspname = 'authz' AND p.proname = 'audit_row' AND NOT t.tgisinternal),
   '(26) encounter_addenda carries the authz.audit_row() AFTER trigger');
+
+-- (27) G-25 — creating a draft leaves a Provenance row naming the clinician who wrote it.
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.provenance
+    WHERE target_table = 'encounters'
+      AND target_row_id = current_setting('wumi.test_enc')::uuid
+      AND activity = 'CREATE'
+      AND agent_user_id = 'a6000000-0000-0000-0000-000000000001'),
+  '(27) G-25: creating an encounter writes a Provenance row naming its author');
 
 SELECT * FROM finish();
 

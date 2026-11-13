@@ -32,7 +32,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(15);
+SELECT plan(17);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures. A bare auth.users insert fires the signup trigger → an ACTIVE user_coarse_roles row.
@@ -265,6 +265,28 @@ SELECT is(
   (SELECT count(*)::int FROM public.notifications WHERE recipient_uid = '5c000000-0000-0000-0000-000000000001'),
   current_setting('wumi.nbefore')::int,
   '(15) C9 idempotent: the second publish did NOT re-fan-out (patient notification count unchanged)');
+
+-- ══════════════════════════════════════════════════════════════════════════════
+-- (h) G-25 — the release left a Provenance row naming the technician, and the idempotent second
+--     publish did not add a second one. Read as superuser: provenance SELECT is patient-self only.
+-- ══════════════════════════════════════════════════════════════════════════════
+-- 16. Exactly one RELEASE row for r1, attributed to the lab tech who signed it.
+SELECT is(
+  (SELECT count(*)::int FROM public.provenance
+    WHERE target_table = 'diagnostic_reports'
+      AND target_row_id = current_setting('wumi.r1')::uuid
+      AND activity = 'RELEASE'
+      AND agent_user_id = '5a000000-0000-0000-0000-000000000001'),
+  1,
+  '(16) G-25: releasing a report writes ONE Provenance row, naming the technician who released it');
+
+-- 17. …and the idempotent second publish added none.
+SELECT is(
+  (SELECT count(*)::int FROM public.provenance
+    WHERE target_table = 'diagnostic_reports'
+      AND target_row_id = current_setting('wumi.r1')::uuid),
+  1,
+  '(17) G-25: the already-final second publish added no second Provenance row');
 
 SELECT * FROM finish();
 
