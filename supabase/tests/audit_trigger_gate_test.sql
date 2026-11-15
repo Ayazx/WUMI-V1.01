@@ -19,8 +19,9 @@
 --                                      band bounds). Same explicit non-PHI allow-list rationale.
 --   facilities                      — Organization/facility metadata (name/address/type), not
 --                                      patient PHI (Phase 1/2-09 table).
---   facility_memberships            — staff-role join table (user_id/facility_id/role), not
---                                      patient PHI (Phase 1 table).
+--   facility_memberships            — REMOVED from this allow-list 2026-11-15 (P-01). Who held which
+--                                      role at which facility, and who granted it, is an access-control
+--                                      record a regulator asks for; it now carries the audit trigger.
 --   profiles                        — display_name only, not patient PHI (Phase 1 table).
 --   pdpb_consents                   — the Phase-1 PDPB signup privacy-notice acknowledgment
 --                                      (privacy_notice_version/consented_at/ip_address), a
@@ -30,6 +31,10 @@
 --   outbox_entries                  — the device-local offline write-queue (idempotency_key/
 --                                      operation/payload as a generic queued-write envelope),
 --                                      infrastructure, not a PHI resource table (Phase 0).
+--   rate_limit_counters             — P-06's shared rate-limit counters (actor_uid/bucket/window/
+--                                      attempt_count). A counter keyed by a user id holds no patient
+--                                      data, and an audit row per throttled write would be the very
+--                                      denial-of-service the limit exists to prevent.
 --   probe_rate_limit                — Plan 02-09's H6 race-free rate-limit bookkeeping
 --                                      (actor_uid/probe_window_start/attempt_count), not a PHI/
 --                                      clinical resource — the probe RPC itself writes the
@@ -245,8 +250,8 @@ SELECT is(
     WHERE t.table_schema = 'public'
       AND t.table_type = 'BASE TABLE'
       AND t.table_name NOT IN (
-        'code_systems', 'codes', 'facilities', 'facility_memberships', 'profiles',
-        'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'reference_ranges',
+        'code_systems', 'codes', 'facilities', 'profiles',
+        'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'rate_limit_counters', 'reference_ranges',
         'service_request_targets', 'notifications',
         'panel_components', 'analyte_reference_catalog', 'analyte_value_sets',
         'medication_request_targets', 'pharmacy_inbox_feed',
@@ -383,8 +388,8 @@ SELECT ok(
     WHERE t.table_schema = 'public'
       AND t.table_type = 'BASE TABLE'
       AND t.table_name NOT IN (
-        'code_systems', 'codes', 'facilities', 'facility_memberships', 'profiles',
-        'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'reference_ranges',
+        'code_systems', 'codes', 'facilities', 'profiles',
+        'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'rate_limit_counters', 'reference_ranges',
         'service_request_targets', 'notifications',
         'panel_components', 'analyte_reference_catalog', 'analyte_value_sets',
         'medication_request_targets', 'pharmacy_inbox_feed',
