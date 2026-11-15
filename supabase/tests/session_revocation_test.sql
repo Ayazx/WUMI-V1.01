@@ -4,7 +4,7 @@
 -- tool, so the DENY cases are the ones that must never regress.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(10);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','ca000000-0000-0000-0000-000000000001','authenticated','authenticated','ss_admin@test.wumi'),
@@ -82,6 +82,31 @@ SELECT is(
                                   'cc000000-0000-0000-0000-000000000003') ->> 'scope',
   'one',
   '(8) ALLOW: anyone can end one of their own sessions');
+
+
+-- ── (9)-(10) The super-admin rule, which was an accident before it was a rule ─────────────────────
+-- A super_admin's own membership row has facility_id IS NULL. The old branch joined actor and target on
+-- a shared facility, which NULL = NULL never satisfies — so it never matched and the global role could
+-- revoke only itself. These two assertions pin the rule that replaced the accident.
+INSERT INTO public.facility_memberships (user_id, facility_id, role) VALUES
+  ('ca000000-0000-0000-0000-000000000003', NULL, 'super_admin');
+
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub','ca000000-0000-0000-0000-000000000003')::text, true);
+SELECT is(
+  public.api_revoke_user_sessions('ca000000-0000-0000-0000-000000000002') ->> 'revoked',
+  '0',
+  '(9) ALLOW: a super_admin reaches a member of staff with no shared facility — the branch matches');
+
+-- A user with no facility membership at all — a patient account, in effect. The global role does not
+-- reach it.
+INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
+  ('00000000-0000-0000-0000-000000000000','ca000000-0000-0000-0000-000000000004','authenticated','authenticated','ss_patient@test.wumi');
+
+SELECT throws_ok(
+  $$SELECT public.api_revoke_user_sessions('ca000000-0000-0000-0000-000000000004')$$,
+  'P0001', 'not_authorized',
+  '(10) DENY: a super_admin cannot revoke a session of a user with no staff membership at all');
 
 SELECT * FROM finish();
 ROLLBACK;
