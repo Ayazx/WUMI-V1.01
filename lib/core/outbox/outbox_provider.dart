@@ -59,20 +59,50 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
       // idempotent server-side (idempotencyKey / the consents upsert / the
       // immediate revoke UPDATE), so a retried replay cannot double-apply.
       replayCallback: (entry) async {
+        final db = ref.read(outboxDatabaseProvider);
         try {
-          final payload = jsonDecode(entry.payload) as Map<String, dynamic>;
-          await supabase.rpc(entry.operation, params: payload);
+          // The payload is ciphertext at rest (P-05 / G-26). Plaintext exists
+          // only here, in memory, for the duration of one replay attempt.
+          final decoded = jsonDecode(await db.decryptPayload(entry.payload))
+              as Map<String, dynamic>;
+
+          // `_base_version` is the replay baseline, not an argument of the
+          // target RPC. Pull it out of the encrypted envelope and hand it to
+          // the database-owned conflict guard BEFORE applying anything.
+          final baseVersion =
+              (decoded.remove('_base_version') as num?)?.toInt() ?? 0;
+          final params = Map<String, dynamic>.from(decoded);
+
+          final verdict = await supabase.rpc('api_replay_outbox_write', params: {
+            'p_idempotency_key': entry.idempotencyKey,
+            'p_operation': entry.operation,
+            'p_payload': params,
+            'p_base_version': baseVersion,
+          });
+          if (verdict is Map && verdict['status'] == 'outbox_conflict') {
+            // The target row changed while we were offline. The client does
+            // NOT decide the rule — it only honours the database verdict and
+            // keeps the write for the human (dead-letter view).
+            await db.markConflict(entry.id);
+            debugPrint(
+              'OutboxReplayServiceNotifier: replay refused with outbox_conflict '
+              'for ${entry.idempotencyKey}; preserved for review',
+            );
+            return false;
+          }
+
+          await supabase.rpc(entry.operation, params: params);
           return true;
         } on PostgrestException catch (e) {
+          if (e.message.contains('outbox_conflict')) {
+            // The hard-stop guard raised; same preservation path.
+            await db.markConflict(entry.id);
+            return false;
+          }
           // A server-side rejection (validation failure, not_authorized,
           // etc.) is NOT retryable — but we still report failure so the
           // entry goes through the normal backoff/dead-letter path rather
-          // than being silently dropped as "done". A future refinement
-          // could classify PostgrestException.code to short-circuit
-          // straight to dead-letter for permanent failures; for now every
-          // failure (transient network OR permanent server rejection) is
-          // treated uniformly by the existing exponential-backoff +
-          // max-attempts machinery (outbox_database.dart).
+          // than being silently dropped as "done".
           debugPrint(
             'OutboxReplayServiceNotifier: replay failed for '
             '${entry.idempotencyKey} (${entry.operation}): ${e.message}',

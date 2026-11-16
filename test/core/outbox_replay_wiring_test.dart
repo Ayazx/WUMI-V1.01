@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,8 +55,15 @@ class _FakeRpcBuilder extends Fake implements PostgrestFilterBuilder<dynamic> {
       _future.timeout(timeLimit, onTimeout: onTimeout);
 }
 
-OutboxDatabase _makeDb() =>
-    OutboxDatabase.forTesting(NativeDatabase.memory(logStatements: false));
+/// Fixed test-only AES key — avoids the platform keystore channel while still
+/// exercising the real AES-GCM encrypt/decrypt path (P-05 / G-26).
+final SecretKey _testCipherKey =
+    SecretKey(List<int>.generate(32, (i) => (i * 7 + 1) & 0xff));
+
+OutboxDatabase _makeDb() => OutboxDatabase.forTesting(
+      NativeDatabase.memory(logStatements: false),
+      cipherKey: _testCipherKey,
+    );
 
 /// The connectivity_plus method channel — [OutboxReplayService.start] calls
 /// `Connectivity().checkConnectivity()`, which without a mocked platform

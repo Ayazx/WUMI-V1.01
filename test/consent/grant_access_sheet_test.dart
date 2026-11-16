@@ -488,7 +488,10 @@ void main() {
         expect(rows.single.eligibleOp, OutboxEligibleOp.consentGrant.wireValue);
         expect(rows.single.operation, 'api_grant_consent');
 
-        final payload = jsonDecode(rows.single.payload) as Map<String, dynamic>;
+        // P-05 / G-26: the column is ciphertext at rest. Read it through the database's decrypt
+        // path; the old assertion decoded raw bytes and only worked when payloads were plaintext.
+        expect(rows.single.payload, isNot(contains('doctor-uuid-real-1')));
+        final payload = jsonDecode(await db.decryptPayload(rows.single.payload)) as Map<String, dynamic>;
         expect(payload['p_grantee_user_id'], 'doctor-uuid-real-1');
         expect(payload['p_patient_id'], 'patient-id-123');
         expect(payload['p_scope'], 'whole');

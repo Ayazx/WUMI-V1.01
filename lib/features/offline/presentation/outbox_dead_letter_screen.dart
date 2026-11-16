@@ -211,6 +211,20 @@ class _DeadLetterCard extends ConsumerWidget {
                     color: colors.textSecondary,
                   ),
             ),
+            if (item.isConflict) ...[
+              SizedBox(height: dimens.xs),
+              // API-03: a sentence plus the code, never a bare code. This is the
+              // P-05 / G-27 conflict surface — the write was REFUSED, not applied.
+              // shortcut: English-only until the l10n key is added to every .arb
+              // and regenerated; the rest of this screen is localized.
+              Text(
+                'Sync conflict (outbox_conflict) — your change was not applied; '
+                'review it before retrying.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.consentRevoked,
+                    ),
+              ),
+            ],
             SizedBox(height: dimens.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

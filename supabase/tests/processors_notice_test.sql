@@ -1,7 +1,7 @@
 -- P-12 / G-46 + G-45 — the processor register is a table, and the chart states the notice accepted.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(6);
+SELECT plan(7);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','f8000000-0000-0000-0000-000000000001','authenticated','authenticated','pn_admin@test.wumi'),
@@ -23,8 +23,17 @@ SELECT ok(
   '(1) the register names processors whose contract status is honestly unknown');
 
 SELECT ok(
-  (SELECT count(*) >= 1 FROM public.processors WHERE verified_at IS NOT NULL),
-  '(2) each entry records when a human last checked it');
+  (SELECT count(*) >= 1 FROM public.processors WHERE verified_at IS NULL),
+  '(2) no seeded entry claims a human checked it — that date must be set deliberately');
+
+-- (2b) The notice version travels in the export too, not just the chart read. The patient is the
+-- one caller who can export this chart — an administrator has no treatment relationship here.
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub','f8000000-0000-0000-0000-000000000002')::text, true);
+SELECT is(
+  public.api_export_patient_record('fa000000-0000-0000-0000-000000000001') -> 'privacy_notice' ->> 'version',
+  '2026-11-v1',
+  '(2b) the exported file states the same notice version as the chart');
 
 -- (3) The chart read states the notice version the patient accepted.
 SELECT set_config('request.jwt.claims',

@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import '../crypto/column_cipher.dart';
 import 'outbox_entries.dart';
 
 part 'outbox_database.g.dart';
@@ -46,13 +50,24 @@ const int kOutboxMaxAttempts = 6;
 /// [scripts/download_drift_web.sh].
 @DriftDatabase(tables: [OutboxEntries])
 class OutboxDatabase extends _$OutboxDatabase {
-  OutboxDatabase() : super(_openConnection());
+  /// Production constructor. The AES key is read from / created in the platform
+  /// keystore by ColumnCipher, so no key material lives in this process or in
+  /// the database file (P-05 / G-26).
+  OutboxDatabase({SecretKey? cipherKey})
+      : _cipherKey = cipherKey,
+        super(_openConnection());
 
   /// Testing constructor — accepts any [QueryExecutor] (e.g. [NativeDatabase.memory()]).
   ///
-  /// Used in unit tests to avoid file I/O and platform-channel dependencies.
+  /// [cipherKey] is injected in tests so encryption can be exercised without a
+  /// platform channel; production always leaves it null (keystore-backed).
   /// See [test/core/outbox_test.dart] and [test/core/outbox_watch_test.dart].
-  OutboxDatabase.forTesting(super.executor);
+  OutboxDatabase.forTesting(super.executor, {SecretKey? cipherKey})
+      : _cipherKey = cipherKey;
+
+  /// Null in production → ColumnCipher loads the keystore-backed key. Non-null
+  /// only in tests, where no platform channel exists.
+  final SecretKey? _cipherKey;
 
   @override
   int get schemaVersion => 2;
@@ -81,22 +96,50 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// Throws [ArgumentError] if [op] is not one of [OutboxEligibleOp] — the
   /// compiler already restricts the parameter type, so this exists primarily
   /// to fail loudly if a future refactor widens the parameter to a raw string.
+  ///
+  /// P-05 / G-26: [payload] is ENCRYPTED before it reaches SQLite, so the raw
+  /// bytes of the `payload` column never contain the plaintext.
+  ///
+  /// P-05 / G-27: [baseVersion] — the version of the row the device based its
+  /// edit on — is folded into the same encrypted envelope as `_base_version`,
+  /// so it cannot be tampered with separately from the payload. `0` means "no
+  /// baseline captured yet"; the server records such a write without a conflict
+  /// check (see authz.assert_outbox_base_version).
   Future<int> enqueue({
     required OutboxEligibleOp op,
     required String idempotencyKey,
     required String operation,
     required String payload,
-  }) {
+    int baseVersion = 0,
+  }) async {
+    final decoded = jsonDecode(payload) as Map<String, dynamic>;
+    final envelope = Map<String, dynamic>.from(decoded)
+      ..['_base_version'] = baseVersion;
+    final encrypted = await ColumnCipher.encrypt(
+      jsonEncode(envelope),
+      overrideKey: _cipherKey,
+    );
+
     return into(outboxEntries).insert(
       OutboxEntriesCompanion.insert(
         idempotencyKey: idempotencyKey,
         operation: operation,
-        payload: payload,
+        payload: encrypted,
         eligibleOp: op.wireValue,
         createdAt: DateTime.now(),
       ),
     );
   }
+
+  // ── Payload decryption (the only reader of the ciphertext column) ──────────
+
+  /// Decrypts a stored payload. Called by the replay path, never by a widget —
+  /// plaintext exists only in memory for the duration of one replay attempt.
+  Future<String> decryptPayload(String ciphertext) =>
+      ColumnCipher.decrypt(ciphertext, overrideKey: _cipherKey);
+
+  /// Convenience: decrypts a dequeued entry's payload.
+  Future<String> readPayload(OutboxEntry entry) => decryptPayload(entry.payload);
 
   // ── Connection factory ───────────────────────────────────────────────────
 
@@ -217,6 +260,11 @@ class OutboxDatabase extends _$OutboxDatabase {
               ..where((e) => e.id.equals(id)))
             .getSingleOrNull();
         if (entry == null) return;
+        // A 'conflict' row is already terminal and preserved for the human. A
+        // replay callback that reported a conflict returns false, which drives
+        // markFailed here — it must NOT overwrite the conflict status with a
+        // backoff/pending state (P-05 / G-27).
+        if (entry.status == 'conflict') return;
 
         final nextAttemptCount = entry.attemptCount + 1;
         final isDeadLetter = nextAttemptCount >= kOutboxMaxAttempts;
@@ -232,6 +280,25 @@ class OutboxDatabase extends _$OutboxDatabase {
         );
       });
 
+  // ── Conflict refusal (P-05 / G-27) ───────────────────────────────────────
+
+  /// Preserves a write the server refused with `outbox_conflict`.
+  ///
+  /// The row is NOT deleted and NOT retried automatically: the local change was
+  /// made against a row that has since changed on the server, so replaying it
+  /// would silently overwrite someone else's work. It moves to the terminal
+  /// `conflict` status (shown by [watchDeadLetter]) for a human to review.
+  /// `retry_at` is cleared so [dequeueNext] can never pick it up by accident.
+  /// The encrypted payload — including its `_base_version` — is left intact so
+  /// the human's decision is made with the original edit, not a reconstruction.
+  Future<void> markConflict(int id) =>
+      (update(outboxEntries)..where((e) => e.id.equals(id))).write(
+        const OutboxEntriesCompanion(
+          status: Value('conflict'),
+          retryAt: Value(null),
+        ),
+      );
+
   // ── Dead-letter (A5 surface, DF-02/D2-25) ────────────────────────────────
 
   /// Reactive stream of all `failed` (dead-letter) entries, newest-attempt
@@ -243,7 +310,8 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// why (`@riverpod` return-type codegen incompatibility with drift row
   /// classes, DF-02/D2-25).
   Stream<List<OutboxDeadLetterItem>> watchDeadLetter() => (select(outboxEntries)
-            ..where((e) => e.status.equals('failed'))
+            ..where((e) =>
+                e.status.equals('failed') | e.status.equals('conflict'))
             ..orderBy([(e) => OrderingTerm.asc(e.createdAt)]))
           .watch()
           .map((rows) => rows.map(_toDeadLetterItem).toList());
@@ -253,7 +321,7 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// — see [OutboxDeadLetterItem] doc comment.
   Future<List<OutboxDeadLetterItem>> deadLetterEntries() async {
     final rows = await (select(outboxEntries)
-          ..where((e) => e.status.equals('failed'))
+          ..where((e) => e.status.equals('failed') | e.status.equals('conflict'))
           ..orderBy([(e) => OrderingTerm.asc(e.createdAt)]))
         .get();
     return rows.map(_toDeadLetterItem).toList();
@@ -266,6 +334,7 @@ class OutboxDatabase extends _$OutboxDatabase {
         eligibleOp: e.eligibleOp,
         attemptCount: e.attemptCount,
         createdAt: e.createdAt,
+        isConflict: e.status == 'conflict',
       );
 
   /// Retries a dead-letter entry: resets [attemptCount] to 0, clears
@@ -276,7 +345,9 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// row tapped after a concurrent discard/retry elsewhere).
   Future<void> retryDeadLetter(int id) => transaction(() async {
         final entry = await (select(outboxEntries)
-              ..where((e) => e.id.equals(id) & e.status.equals('failed')))
+              ..where((e) =>
+                  e.id.equals(id) &
+                  (e.status.equals('failed') | e.status.equals('conflict'))))
             .getSingleOrNull();
         if (entry == null) return;
 
@@ -295,7 +366,9 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// Only deletes rows currently in `failed` status — will not discard a row
   /// that has since become eligible again (defensive against a stale UI row).
   Future<void> discardDeadLetter(int id) => (delete(outboxEntries)
-        ..where((e) => e.id.equals(id) & e.status.equals('failed')))
+        ..where((e) =>
+            e.id.equals(id) &
+            (e.status.equals('failed') | e.status.equals('conflict'))))
       .go();
 
   // ── Logout purge ───────────────────────────────────────────────────────────

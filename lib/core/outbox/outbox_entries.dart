@@ -72,7 +72,14 @@ class OutboxEntries extends Table {
   /// Name of the server-side RPC operation, e.g. 'create_encounter'.
   TextColumn get operation => text()();
 
-  /// JSON-serialized arguments for the RPC call.
+  /// JSON-serialized arguments for the RPC call — stored ENCRYPTED at rest
+  /// (P-05 / G-26). `enqueue()` runs the plaintext through ColumnCipher (AES-GCM
+  /// with a key kept in Android Keystore / iOS Keychain) before writing this
+  /// column, and `decryptPayload()` reverses it at replay time. Raw DB bytes
+  /// therefore never contain the queued plaintext.
+  ///
+  /// The replay baseline (`_base_version`) is embedded in this encrypted JSON,
+  /// so it is protected and replayed together with the payload (P-05 / G-27).
   /// MUST NOT contain raw PHI in Phase 0 (T-00-09); Phase 1+ RPCs serialize
   /// only non-PHI identifiers (e.g. encounter_id) into the payload.
   TextColumn get payload => text()();
@@ -136,6 +143,7 @@ class OutboxDeadLetterItem {
     required this.eligibleOp,
     required this.attemptCount,
     required this.createdAt,
+    this.isConflict = false,
   });
 
   /// Row id — passed back to `retryDeadLetter`/`discardDeadLetter`.
@@ -152,4 +160,10 @@ class OutboxDeadLetterItem {
 
   /// When the entry was originally enqueued.
   final DateTime createdAt;
+
+  /// True when this row was refused by the server with `outbox_conflict`
+  /// (P-05 / G-27). The write was NOT applied; it is kept here for the human to
+  /// review, retry or discard. Rendering uses a sentence plus the code, never a
+  /// bare code (API-03).
+  final bool isConflict;
 }
