@@ -56,11 +56,14 @@ SELECT ok(
    FROM public.incidents i JOIN _incident t ON t.id = i.id),
   '(5) the incident carries its full lifecycle');
 
--- (6) Only staff at the facility read it.
+-- (6) Only staff at the facility read it. Scoped to this facility: the count is not the table's total,
+-- because psql runs as the superuser and RLS does not apply here — a whole-table count would assert
+-- something about every other fixture in the database.
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','ee000000-0000-0000-0000-000000000002')::text, true);
 SELECT is(
-  (SELECT count(*)::int FROM public.incidents),
+  (SELECT count(*)::int FROM public.incidents
+    WHERE organization_id = 'ef000000-0000-0000-0000-000000000001'),
   1,
   '(6) a lab technician at the facility reads the incident list');
 
