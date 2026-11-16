@@ -33,8 +33,11 @@ SELECT is(authz.current_role_at('ab000000-0000-0000-0000-000000000001'), 'clinic
 -- (2)-(4) The expired locum resolves to nothing, through all three gates.
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','aa000000-0000-0000-0000-000000000002')::text, true);
-SELECT is(authz.current_role_at('ab000000-0000-0000-0000-000000000001'), null::text,
-  '(2) DENY: an expired membership resolves no role');
+-- Since G-86 the answer is '' rather than NULL for an authenticated caller: a NULL role makes
+-- `has_permission(...) or current_role_at(...) = 'super_admin'` evaluate to NULL, and `IF NULL` does not
+-- raise — a fail-open. Tests (3)-(4) assert the security properties that actually matter.
+SELECT is(authz.current_role_at('ab000000-0000-0000-0000-000000000001'), '',
+  '(2) DENY: an expired membership resolves no role (empty, never NULL)');
 SELECT is(authz.has_facility_access('ab000000-0000-0000-0000-000000000001'), false,
   '(3) DENY: an expired membership grants no facility access');
 SELECT is(authz.has_permission('encounter.write','ab000000-0000-0000-0000-000000000001'), false,

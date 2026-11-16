@@ -108,6 +108,10 @@ CREATE TEMP TABLE _gate_allowlist (
 );
 
 INSERT INTO _gate_allowlist (fn, why) VALUES
+  ('api_acknowledge_incident',
+   'tenant = v_inc.organization_id of p_incident_id, then has_permission(staff.view, v_inc.organization_id)'),
+  ('api_resolve_incident',
+   'tenant = v_inc.organization_id of p_incident_id, then has_permission(staff.view, v_inc.organization_id)'),
   ('api_change_membership_role',
    'tenant = v_fm.facility_id of p_membership_id, then has_permission(staff.manage, v_fm.facility_id)'),
   ('api_end_membership',
