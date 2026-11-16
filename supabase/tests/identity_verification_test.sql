@@ -204,11 +204,16 @@ SELECT set_config('request.jwt.claims',
   json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'patient@wumihealth.dev'))::text, true);
 SET LOCAL ROLE authenticated;
 
-SELECT is(
-  (SELECT count(*)::int FROM public.identity_verifications
-   WHERE patient_id = 'e0000000-0000-0000-0000-0000000000d1'),
-  2,
-  '(20) the patient sees both of their own verification events, and nothing else'
+-- (20) The property is scoping, not a row count. A fixed count asserts the seed and breaks the moment
+-- the feature is genuinely used (the E2E on /reception starts real events). What must hold is that the
+-- patient sees their own events and no one else's.
+SELECT ok(
+  (SELECT count(*) > 0 FROM public.identity_verifications
+    WHERE patient_id = 'e0000000-0000-0000-0000-0000000000d1')
+  AND NOT EXISTS (
+    SELECT 1 FROM public.identity_verifications
+    WHERE patient_id <> 'e0000000-0000-0000-0000-0000000000d1'),
+  '(20) the patient sees their own verification events, and nothing else'
 );
 
 SELECT * FROM finish();
