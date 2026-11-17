@@ -91,6 +91,13 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
             return false;
           }
 
+          if (verdict is Map && verdict['status'] == 'already_recorded') {
+            // QA-002 F1: this write was applied on a previous attempt. Calling the target RPC again
+            // would bump patients.updated_at and manufacture a conflict for the next queued write in
+            // the same batch. The database has already recorded the result; do not touch it twice.
+            return true;
+          }
+
           await supabase.rpc(entry.operation, params: params);
           return true;
         } on PostgrestException catch (e) {
