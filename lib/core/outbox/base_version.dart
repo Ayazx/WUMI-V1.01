@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/supabase_provider.dart';
 import 'outbox_database.dart';
@@ -56,6 +57,30 @@ final patientBaseVersionProvider =
   PatientBaseVersionCache.new,
 );
 
+/// R1 cold-offline path: the in-memory provider is empty after a process restart. Persist the last
+/// known good token per patient so a device that goes offline before its next sync still sends a real
+/// baseline instead of 0 (which would bypass compare-and-set). Missing plugin (tests) falls back to
+/// the in-memory value; a device that has never synced cannot have a baseline, and that is documented.
+const _baselineKeyPrefix = 'wumi.outbox.base_version.';
+
+Future<int> _persistedBaseVersion(String patientId) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return int.tryParse(prefs.getString(_baselineKeyPrefix + patientId) ?? '') ?? 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+Future<void> _persistBaseVersion(String patientId, int value) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_baselineKeyPrefix + patientId, value.toString());
+  } catch (_) {
+    // No platform channel in a unit test: the in-memory provider still carries the value.
+  }
+}
+
 /// Captures a fresh baseline for [patientId] when [online], otherwise returns
 /// the last known one for that patient. Never throws: a failed read cannot
 /// stop an offline write being queued.
@@ -65,9 +90,14 @@ Future<int> capturePatientBaseVersion(
   required String patientId,
   PatientBaseVersionReader reader = _readPatientBaseVersion,
 }) async {
-  final cached =
+  var cached =
       ref.read(patientBaseVersionProvider.notifier).forPatient(patientId);
-  if (!online || patientId.isEmpty) return cached;
+  if (!online || patientId.isEmpty) {
+    if (cached == 0 && patientId.isNotEmpty) {
+      cached = await _persistedBaseVersion(patientId);
+    }
+    return cached;
+  }
 
   try {
     final live = await reader(ref.read(supabaseClientProvider), patientId);
@@ -75,6 +105,7 @@ Future<int> capturePatientBaseVersion(
       ref
           .read(patientBaseVersionProvider.notifier)
           .setForPatient(patientId, live);
+      await _persistBaseVersion(patientId, live);
       return live;
     }
   } catch (_) {

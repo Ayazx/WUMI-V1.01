@@ -107,6 +107,10 @@ void main() {
     expect(calls, contains('api_replay_outbox_write'));
     expect(calls, contains('api_save_patient_identity'));
     expect(calls, contains('api_mark_outbox_applied'));
+    final target = client.calls.firstWhere(
+        (i) => i.positionalArguments.first == 'api_save_patient_identity');
+    expect((target.namedArguments[#params] as Map<String, dynamic>)['p_base_version'], 1,
+        reason: 'R1: target must receive the baseline for compare-and-set');
     expect((await db.select(db.outboxEntries).get()).single.status, 'done');
   });
 

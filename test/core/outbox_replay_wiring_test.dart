@@ -158,7 +158,7 @@ void main() {
 
       verify(() => client.rpc(
             'api_save_patient_identity',
-            params: {'p_given_name': 'Ayesha', 'p_family_name': 'Khan'},
+            params: {'p_given_name': 'Ayesha', 'p_family_name': 'Khan', 'p_base_version': 0},
           )).called(greaterThanOrEqualTo(1));
 
       final row = await (db.select(db.outboxEntries)
@@ -198,6 +198,7 @@ void main() {
             params: {
               'p_patient_id': 'patient-123',
               'p_grantee_type': 'provider',
+              'p_base_version': 0,
             },
           )).called(greaterThanOrEqualTo(1));
     });
@@ -270,7 +271,7 @@ void main() {
 
       verify(() => client.rpc(
             'api_save_patient_identity',
-            params: {'p_given_name': 'Stranded'},
+            params: {'p_given_name': 'Stranded', 'p_base_version': 0},
           )).called(greaterThanOrEqualTo(1));
 
       final row = await (db.select(db.outboxEntries)

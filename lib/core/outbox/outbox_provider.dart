@@ -121,6 +121,9 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
             return true;
           }
 
+          // The target RPC compares this baseline against the row it is about to write (R1 CAS).
+          // The guard's `pending` row alone is NOT proof of application.
+          params['p_base_version'] = baseVersion;
           await supabase.rpc(entry.operation, params: params);
           // Only the target's success proves the mutation applied. The guard's pending row does not.
           await supabase.rpc('api_mark_outbox_applied', params: {
