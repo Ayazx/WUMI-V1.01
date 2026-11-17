@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/outbox/base_version.dart';
 import '../../../core/outbox/outbox_entries.dart';
 import '../../../core/outbox/outbox_provider.dart';
+import '../../patient/providers/patient_identity_provider.dart';
 import '../../reference_data/data/coded_catalog_repository.dart';
 import '../data/medical_info_repository.dart';
 import '../domain/asserted_fact.dart';
@@ -116,7 +118,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
             ? null
             : AssertedFact.clinicalStatusToWire(clinicalStatus),
         'p_note': note,
-      });
+      }, online: isOnline);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
       return;
@@ -160,7 +162,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
             ? null
             : AssertedFact.clinicalStatusToWire(clinicalStatus),
         'p_note': note,
-      });
+      }, online: isOnline);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
       return;
@@ -197,7 +199,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
       await _enqueue('api_delete_my_asserted_fact', {
         'p_kind': MedicalInfoRepository.kindWire(kind),
         'p_id': id,
-      });
+      }, online: isOnline);
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
       return;
@@ -216,13 +218,21 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     }
   }
 
-  Future<void> _enqueue(String operation, Map<String, dynamic> payload) async {
-    await ref.read(outboxDatabaseProvider).enqueue(
-          op: OutboxEligibleOp.medicalInfoEdit,
-          idempotencyKey: _generateIdempotencyKey(),
-          operation: operation,
-          payload: jsonEncode(payload),
-        );
+  Future<void> _enqueue(
+    String operation,
+    Map<String, dynamic> payload, {
+    required bool online,
+  }) async {
+    await enqueuePatientWrite(
+      ref,
+      db: ref.read(outboxDatabaseProvider),
+      op: OutboxEligibleOp.medicalInfoEdit,
+      idempotencyKey: _generateIdempotencyKey(),
+      operation: operation,
+      payload: jsonEncode(payload),
+      patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+      online: online,
+    );
   }
 
   static String _generateIdempotencyKey() {

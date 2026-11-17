@@ -7,7 +7,7 @@
 -- idempotent re-replay, and that the desk read shows the conflict row.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(10);
+SELECT plan(12);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','ac000000-0000-0000-0000-000000000001','authenticated','authenticated','outbox_conflict@test.wumi');
@@ -95,8 +95,8 @@ SELECT is(
     'accepted-key-2', 'api_save_patient_identity', current_setting('wumi.payload')::jsonb,
     current_setting('wumi.v2')::bigint,
     'ad000000-0000-0000-0000-000000000001')->>'status',
-  'already_recorded',
-  '(9) OFF-08: the same key at the same baseline replays once, not twice');
+  'accepted',
+  '(9) OFF-08: an un-applied guard row is replayable, not falsely reported as done');
 
 RESET ROLE;
 SELECT is(
@@ -104,6 +104,20 @@ SELECT is(
     WHERE idempotency_key = 'accepted-key-2'),
   1::bigint,
   '(10) the duplicate replay created no second server row');
+
+-- Security H1: a pending guard row is NOT proof the target write applied.
+SELECT set_config('wumi.pending_key', 'pending-not-applied-' || extract(epoch from now())::text, true);
+SELECT is(
+  public.api_replay_outbox_write(
+    current_setting('wumi.pending_key'), 'api_save_patient_identity',
+    current_setting('wumi.payload')::jsonb, 0) ->> 'status',
+  'accepted',
+  '(11) a second attempt on a pending-but-unapplied guard row is replayable');
+SELECT is(
+  (SELECT status FROM public.outbox_entries
+    WHERE idempotency_key = current_setting('wumi.pending_key')),
+  'pending',
+  '(11b) pending stays pending until the client marks application');
 
 SELECT * FROM finish();
 ROLLBACK;

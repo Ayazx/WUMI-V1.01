@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/outbox/base_version.dart';
 import '../../../core/outbox/outbox_entries.dart';
 import '../../../core/outbox/outbox_provider.dart';
+import '../../patient/providers/patient_identity_provider.dart';
 import '../data/profile_repository.dart';
 import '../domain/patient_profile.dart';
 
@@ -97,6 +99,7 @@ class ProfileNotifier extends _$ProfileNotifier {
       await _enqueue(
         'update_emergency_contact',
         ProfileRepository.emergencyContactPayload(name: name, phone: phone),
+        online: isOnline,
       );
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(
@@ -127,13 +130,21 @@ class ProfileNotifier extends _$ProfileNotifier {
     }
   }
 
-  Future<void> _enqueue(String operation, Map<String, dynamic> payload) async {
-    await ref.read(outboxDatabaseProvider).enqueue(
-          op: OutboxEligibleOp.identityEdit,
-          idempotencyKey: _generateIdempotencyKey(),
-          operation: operation,
-          payload: jsonEncode(payload),
-        );
+  Future<void> _enqueue(
+    String operation,
+    Map<String, dynamic> payload, {
+    required bool online,
+  }) async {
+    await enqueuePatientWrite(
+      ref,
+      db: ref.read(outboxDatabaseProvider),
+      op: OutboxEligibleOp.identityEdit,
+      idempotencyKey: _generateIdempotencyKey(),
+      operation: operation,
+      payload: jsonEncode(payload),
+      patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+      online: online,
+    );
   }
 
   static String _generateIdempotencyKey() {

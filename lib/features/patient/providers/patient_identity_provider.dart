@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/outbox/base_version.dart';
 import '../../../core/outbox/outbox_entries.dart';
 import '../../../core/outbox/outbox_provider.dart';
 import '../data/patient_repository.dart';
@@ -79,6 +80,13 @@ class PatientIdentityNotifier extends _$PatientIdentityNotifier {
   @override
   Future<PatientIdentityState> build() async {
     final identity = await ref.watch(patientRepositoryProvider).getMyIdentity();
+    // Capture the authoritative patients.updated_at token while online, so a
+    // write queued later while offline carries a real baseline (MILESTONE 003).
+    await capturePatientBaseVersion(
+      ref,
+      online: true,
+      patientId: identity?.id ?? '',
+    );
     return PatientIdentityState(identity: identity);
   }
 
@@ -127,11 +135,15 @@ class PatientIdentityNotifier extends _$PatientIdentityNotifier {
         'p_gender': gender,
         'p_birth_date': birthDate?.toIso8601String().split('T').first,
       });
-      await ref.read(outboxDatabaseProvider).enqueue(
+      await enqueuePatientWrite(
+            ref,
+            db: ref.read(outboxDatabaseProvider),
             op: OutboxEligibleOp.identityEdit,
             idempotencyKey: _generateIdempotencyKey(),
             operation: 'api_save_patient_identity',
             payload: payload,
+            patientId: current.identity?.id ?? '',
+            online: isOnline,
           );
       if (!ref.mounted) return;
       state = AsyncData(
@@ -154,6 +166,11 @@ class PatientIdentityNotifier extends _$PatientIdentityNotifier {
             cnicMatchesExistingRecordMessage: cnicMatchesExistingRecordMessage,
           );
       final refreshed = await ref.read(patientRepositoryProvider).getMyIdentity();
+      await capturePatientBaseVersion(
+        ref,
+        online: true,
+        patientId: refreshed?.id ?? '',
+      );
       if (!ref.mounted) return;
       state = AsyncData(
         PatientIdentityState(identity: refreshed, saveSuccess: true),

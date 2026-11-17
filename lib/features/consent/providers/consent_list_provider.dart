@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/outbox/base_version.dart';
 import '../../../core/outbox/outbox_entries.dart';
 import '../../../core/outbox/outbox_provider.dart';
 import '../../patient/providers/patient_identity_provider.dart';
@@ -152,11 +153,15 @@ class ConsentListNotifier extends _$ConsentListNotifier {
         'p_category': category?.name,
         'p_expires_at': expiresAt?.toIso8601String(),
       });
-      await ref.read(outboxDatabaseProvider).enqueue(
+      await enqueuePatientWrite(
+            ref,
+            db: ref.read(outboxDatabaseProvider),
             op: OutboxEligibleOp.consentGrant,
             idempotencyKey: _generateIdempotencyKey(),
             operation: 'api_grant_consent',
             payload: payload,
+            patientId: patientId,
+            online: isOnline,
           );
       if (!ref.mounted) return true;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
@@ -202,11 +207,15 @@ class ConsentListNotifier extends _$ConsentListNotifier {
 
     if (!isOnline) {
       final payload = jsonEncode({'p_consent_id': consentId});
-      await ref.read(outboxDatabaseProvider).enqueue(
+      await enqueuePatientWrite(
+            ref,
+            db: ref.read(outboxDatabaseProvider),
             op: OutboxEligibleOp.consentRevoke,
             idempotencyKey: _generateIdempotencyKey(),
             operation: 'api_revoke_consent',
             payload: payload,
+            patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+            online: isOnline,
           );
       if (!ref.mounted) return true;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/outbox/base_version.dart';
 import '../../core/outbox/outbox_entries.dart';
 import '../../core/outbox/outbox_provider.dart';
+import '../patient/providers/patient_identity_provider.dart';
 import '../../core/theme/app_theme_extension.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -81,6 +83,11 @@ class _HomeSkeletonScreenState extends ConsumerState<HomeSkeletonScreen> {
                       onPressed: () async {
                         final db = ref.read(outboxDatabaseProvider);
                         final now = DateTime.now();
+                        final patientId = ref
+                                .read(patientIdentityProvider)
+                                .value
+                                ?.identity
+                                ?.id ?? '';
                         // DF-02/D2-25: enqueue() is now the only insertion
                         // path and requires an OutboxEligibleOp marker — the
                         // Phase-0 demo action stands in for a real
@@ -91,6 +98,10 @@ class _HomeSkeletonScreenState extends ConsumerState<HomeSkeletonScreen> {
                           idempotencyKey: 'demo-${now.millisecondsSinceEpoch}',
                           operation: 'demo_action',
                           payload: '{"source":"home_skeleton"}',
+                          baseVersion: ref
+                              .read(patientBaseVersionProvider.notifier)
+                              .forPatient(patientId),
+                          patientId: patientId,
                         );
                       },
                       child: Text(l10n.outboxEnqueueAction),

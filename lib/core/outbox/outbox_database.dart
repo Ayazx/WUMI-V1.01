@@ -111,10 +111,12 @@ class OutboxDatabase extends _$OutboxDatabase {
     required String operation,
     required String payload,
     int baseVersion = 0,
+    String patientId = '',
   }) async {
     final decoded = jsonDecode(payload) as Map<String, dynamic>;
     final envelope = Map<String, dynamic>.from(decoded)
-      ..['_base_version'] = baseVersion;
+      ..['_base_version'] = baseVersion
+      ..['_patient_id'] = patientId;
     final encrypted = await ColumnCipher.encrypt(
       jsonEncode(envelope),
       overrideKey: _cipherKey,
@@ -140,6 +142,48 @@ class OutboxDatabase extends _$OutboxDatabase {
 
   /// Convenience: decrypts a dequeued entry's payload.
   Future<String> readPayload(OutboxEntry entry) => decryptPayload(entry.payload);
+
+  /// Same-device sequencing (MILESTONE 003): after one queued write has been
+  /// applied, the device's later queued writes to the same patient must carry
+  /// the NEW server version, or they would falsely conflict with their own
+  /// predecessor. Only still-pending entries created after [appliedEntryId]
+  /// are rebased; encrypted payloads are decrypted, the baseline replaced, and
+  /// re-encrypted with the same keystore key. Other devices' rows are never
+  /// touched — a stale baseline from another device still conflicts.
+  Future<int> rebasePendingAfter(int appliedEntryId, int baseVersion) async {
+    if (baseVersion <= 0) return 0;
+    final applied = await (select(outboxEntries)
+          ..where((e) => e.id.equals(appliedEntryId)))
+        .getSingleOrNull();
+    if (applied == null) return 0;
+
+    final appliedPayload = jsonDecode(await decryptPayload(applied.payload))
+        as Map<String, dynamic>;
+    final patientId = appliedPayload['_patient_id'] as String? ?? '';
+    if (patientId.isEmpty) return 0;
+
+    final later = await (select(outboxEntries)
+          ..where((e) => e.status.equals('pending')))
+        .get();
+    var rebased = 0;
+    for (final row in later) {
+      if (row.id <= applied.id) continue;
+      final decoded = jsonDecode(await decryptPayload(row.payload))
+          as Map<String, dynamic>;
+      // Never rebase another patient's write with this patient's token.
+      if (decoded['_patient_id'] != patientId) continue;
+      decoded['_base_version'] = baseVersion;
+      final encrypted = await ColumnCipher.encrypt(
+        jsonEncode(decoded),
+        overrideKey: _cipherKey,
+      );
+      await (update(outboxEntries)..where((e) => e.id.equals(row.id))).write(
+        OutboxEntriesCompanion(payload: Value(encrypted)),
+      );
+      rebased += 1;
+    }
+    return rebased;
+  }
 
   // ── Connection factory ───────────────────────────────────────────────────
 

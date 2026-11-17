@@ -6,11 +6,32 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/supabase_provider.dart';
+import 'base_version.dart';
 import 'outbox_database.dart';
 import 'outbox_entries.dart' show OutboxDeadLetterItem;
 import 'outbox_replay_service.dart';
 
 part 'outbox_provider.g.dart';
+
+/// After a write is applied, rebase this device's still-pending later writes to
+/// the new server version so they cannot conflict with their own predecessor.
+/// Another device's stale baseline is never rewritten — its conflict stands.
+Future<void> _rebaseLaterWrites(Ref ref, OutboxEntry appliedEntry) async {
+  final db = ref.read(outboxDatabaseProvider);
+  final appliedPayload =
+      jsonDecode(await db.decryptPayload(appliedEntry.payload))
+          as Map<String, dynamic>;
+  final patientId = appliedPayload['_patient_id'] as String? ?? '';
+  if (patientId.isEmpty) return;
+  final fresh = await capturePatientBaseVersion(
+    ref,
+    online: true,
+    patientId: patientId,
+  );
+  if (fresh > 0) {
+    await db.rebasePendingAfter(appliedEntry.id, fresh);
+  }
+}
 
 // ── Provider 1: OutboxDatabase singleton ─────────────────────────────────────
 
@@ -71,6 +92,8 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           // the database-owned conflict guard BEFORE applying anything.
           final baseVersion =
               (decoded.remove('_base_version') as num?)?.toInt() ?? 0;
+          // `_patient_id` is queue metadata, never an RPC argument.
+          decoded.remove('_patient_id');
           final params = Map<String, dynamic>.from(decoded);
 
           final verdict = await supabase.rpc('api_replay_outbox_write', params: {
@@ -92,13 +115,20 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           }
 
           if (verdict is Map && verdict['status'] == 'already_recorded') {
-            // QA-002 F1: this write was applied on a previous attempt. Calling the target RPC again
-            // would bump patients.updated_at and manufacture a conflict for the next queued write in
-            // the same batch. The database has already recorded the result; do not touch it twice.
+            // The guard has PROOF of application (status='applied' since …0189). Skipping the target
+            // on a mere pending row used to lose the write after a timeout — security H1.
+            await _rebaseLaterWrites(ref, entry);
             return true;
           }
 
           await supabase.rpc(entry.operation, params: params);
+          // Only the target's success proves the mutation applied. The guard's pending row does not.
+          await supabase.rpc('api_mark_outbox_applied', params: {
+            'p_idempotency_key': entry.idempotencyKey,
+          });
+          // This device's own later queued writes must not conflict with the
+          // version change this write just made (MILESTONE 003).
+          await _rebaseLaterWrites(ref, entry);
           return true;
         } on PostgrestException catch (e) {
           if (e.message.contains('outbox_conflict')) {

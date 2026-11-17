@@ -108,6 +108,8 @@ CREATE TEMP TABLE _gate_allowlist (
 );
 
 INSERT INTO _gate_allowlist (fn, why) VALUES
+  ('api_mark_outbox_applied',
+   'tenant = user_id of the outbox row, re-checked against auth.uid() inside the RPC; the key is not a facility id'),
   ('api_acknowledge_incident',
    'tenant = v_inc.organization_id of p_incident_id, then has_permission(staff.view, v_inc.organization_id)'),
   ('api_resolve_incident',
