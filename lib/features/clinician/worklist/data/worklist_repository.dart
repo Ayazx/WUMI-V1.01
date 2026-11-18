@@ -39,8 +39,22 @@ class WorklistRepository {
     String? errorMessage,
   }) async {
     try {
+      // MASTER-007: the RPC no longer picks a first membership on NULL. Resolve one valid facility
+      // here instead; with several, fail with a sentence that asks for an explicit choice rather than
+      // silently showing a different facility's work.
+      var resolved = organizationId;
+      if (resolved == null) {
+        final rows = await _supabase.rpc('api_get_my_facilities') as List<dynamic>?;
+        if (rows != null && rows.length > 1) {
+          throw const WorklistException(
+              'Select one facility before opening the worklist');
+        }
+        if (rows?.length == 1) {
+          resolved = (rows!.first as Map<String, dynamic>)['organization_id'] as String?;
+        }
+      }
       final result = await _supabase.rpc('api_get_clinician_worklist', params: {
-        'p_organization_id': organizationId,
+        'p_organization_id': resolved,
       }) as Map<String, dynamic>;
       return WorklistSummary.fromJson(result);
     } on PostgrestException {
