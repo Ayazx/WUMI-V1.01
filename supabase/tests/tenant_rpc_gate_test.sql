@@ -171,7 +171,11 @@ INSERT INTO _gate_allowlist (fn, why) VALUES
   ('api_upsert_result_observation',
    'tenant = the caller''s own lab membership (v_lab_org), and the report must carry that same org'),
   ('api_void_invoice',
-   'tenant = v_invoice.organization_id of p_invoice_id, then has_permission(billing.manage, …)');
+   'tenant = v_invoice.organization_id of p_invoice_id, then has_permission(billing.manage, …)'),
+  ('api_submit_organization_application',
+   'onboarding RPC that creates a brand-new pending organization and inactive facility for the caller (no pre-existing tenant)'),
+  ('api_accept_staff_invite',
+   'tenant = v_invite.facility_id derived from the locked active staff_invites row matched by p_invite_code');
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (b) The assertions
