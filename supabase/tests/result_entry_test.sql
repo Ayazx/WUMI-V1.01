@@ -181,12 +181,14 @@ SELECT public.api_upsert_result_observation(
   'http://loinc.org','2951-2','Sodium', 'quantity', 140, NULL, NULL, NULL, NULL, NULL, NULL,
   'mmol/L', 135, 145, 'mmol/L', false, NULL, NULL);
 
--- UNIT MISMATCH → NO auto-flag (potassium 4.0 mmol/L vs range unit mEq/L → NULL, not 'N').
-SELECT set_config('wumi.obs_mismatch',
-  public.api_upsert_result_observation(
+-- UNIT MISMATCH → REJECTED at DB boundary (H-04: potassium 4.0 mmol/L vs range unit mEq/L -> unit_mismatch).
+SELECT throws_ok(
+  $$SELECT public.api_upsert_result_observation(
     '55000000-0000-0000-0000-0000000000a1', current_setting('wumi.rpt')::uuid,
     'http://loinc.org','2823-3','Potassium', 'quantity', 4.0, NULL, NULL, NULL, NULL, NULL, NULL,
-    'mmol/L', 3.5, 5.1, 'mEq/L', false, NULL, NULL)::text, true);
+    'mmol/L', 3.5, 5.1, 'mEq/L', false, NULL, NULL)$$,
+  'P0001', 'unit_mismatch',
+  '(10) UNIT MISMATCH (range mEq/L vs value mmol/L) → rejected with unit_mismatch (H-04)');
 
 -- MANUAL CRITICAL → directional 'LL' (BUN 5, manual critical, below 7–20 mg/dL).
 SELECT set_config('wumi.obs_crit',
@@ -232,12 +234,6 @@ SELECT is(
      WHERE diagnostic_report_id = current_setting('wumi.rpt')::uuid AND code_code = '2951-2' LIMIT 1),
   'N',
   '(9) a unit-matched quantity WITHIN its range computes interpretation N');
-
--- 10. UNIT-MISMATCH GUARD (the genuine negative) — the flag is NULL, NOT a fabricated 'N'.
-SELECT is(
-  (SELECT interpretation FROM public.observations WHERE id = current_setting('wumi.obs_mismatch')::uuid),
-  NULL::text,
-  '(10) UNIT MISMATCH (range mEq/L vs value mmol/L) → NO auto-flag (interpretation NULL, footguns short-circuit)');
 
 -- 11. MANUAL CRITICAL → directional 'LL'.
 SELECT is(

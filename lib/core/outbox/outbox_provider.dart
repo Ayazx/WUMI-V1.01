@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Notifier, NotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,6 +15,44 @@ import 'outbox_replay_service.dart';
 
 part 'outbox_provider.g.dart';
 
+/// Verified server outcome emitted when a queued `patient_register` entry replays.
+class PatientRegisterReplayOutcome {
+  const PatientRegisterReplayOutcome({
+    required this.requestId,
+    required this.status,
+    this.patientId,
+    this.appId,
+    this.claimPath,
+    this.claimCode,
+    this.idempotentReplay = false,
+  });
+
+  final String requestId;
+  final String status;
+  final String? patientId;
+  final String? appId;
+  final String? claimPath;
+  final String? claimCode;
+  final bool idempotentReplay;
+}
+
+class PatientRegisterOutcomesNotifier
+    extends Notifier<List<PatientRegisterReplayOutcome>> {
+  @override
+  List<PatientRegisterReplayOutcome> build() => const [];
+
+  void record(PatientRegisterReplayOutcome outcome) {
+    state = [...state, outcome];
+  }
+
+  void clear() => state = const [];
+}
+
+final patientRegisterOutcomesProvider = NotifierProvider<
+    PatientRegisterOutcomesNotifier, List<PatientRegisterReplayOutcome>>(
+  PatientRegisterOutcomesNotifier.new,
+);
+
 /// After a write is applied, rebase this device's still-pending later writes to
 /// the new server version so they cannot conflict with their own predecessor.
 /// Another device's stale baseline is never rewritten — its conflict stands.
@@ -23,12 +63,8 @@ Future<void> _rebaseLaterWrites(Ref ref, OutboxEntry appliedEntry) async {
           as Map<String, dynamic>;
   final patientId = appliedPayload['_patient_id'] as String? ?? '';
   if (patientId.isEmpty) return;
-  final fresh = await capturePatientBaseVersion(
-    ref,
-    online: true,
-    patientId: patientId,
-  );
-  if (fresh > 0) {
+  final fresh = await readLivePatientBaseVersion(ref, patientId);
+  if (fresh != null && fresh > 0) {
     await db.rebasePendingAfter(appliedEntry.id, fresh);
   }
 }
@@ -87,6 +123,59 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           final decoded = jsonDecode(await db.decryptPayload(entry.payload))
               as Map<String, dynamic>;
 
+          // ── P-12 patientRegister: request-idempotent registration replay. ──────────────────
+          // Authoritative api_register_patient(p_request_id=original key); NOT api_replay_outbox_write
+          // (no _base_version; registration has its own idempotency + CNIC uniqueness server-side).
+          // Pending != confirmed; success ONLY on verified server outcome; no merge; no PHI logging;
+          // conflicts marked + preserved (no silent loss); retryable network/server backs off.
+          if (entry.eligibleOp == 'patient_register' ||
+              entry.operation == 'api_register_patient') {
+            final regParams = Map<String, dynamic>.from(decoded)
+              ..remove('_base_version')
+              ..remove('_patient_id')
+              ..['p_request_id'] = entry.idempotencyKey;
+            try {
+              final result = await supabase.rpc('api_register_patient', params: regParams);
+              if (result is Map) {
+                final status = (result['status'] as String?) ?? '';
+                final idempotentReplay = result['idempotent_replay'] == true;
+                ref.read(patientRegisterOutcomesProvider.notifier).record(
+                      PatientRegisterReplayOutcome(
+                        requestId: entry.idempotencyKey,
+                        status: status,
+                        patientId: result['patient_id'] as String?,
+                        appId: result['app_id'] as String?,
+                        claimPath: result['claim_path'] as String?,
+                        claimCode: result['claim_code'] as String?,
+                        idempotentReplay: idempotentReplay,
+                      ),
+                    );
+                if (status == 'already_active') {
+                  await db.markConflict(entry.id);
+                  return false;
+                }
+                return status == 'registered' || idempotentReplay;
+              }
+              return false; // server-verified; else normal backoff/dead-letter
+            } on PostgrestException catch (e) {
+              final m = e.message;
+              final actionRequired = m.contains('not_authorized') ||
+                  m.contains('not_authenticated') ||
+                  m.contains('invalid_cnic') ||
+                  m.contains('invalid_request_id') ||
+                  m.contains('invalid_argument') ||
+                  m.contains('invalid_phone') ||
+                  m.contains('cnic_matches_existing_record') ||
+                  m.contains('already_active') ||
+                  m.contains('idempotency_conflict') ||
+                  m.contains('outbox_conflict');
+              if (actionRequired) {
+                await db.markConflict(entry.id); // preserved for human; no 6x retry
+              }
+              return false; // no PHI in logs; retryable backoff or dead-letter
+            }
+          }
+
           // `_base_version` is the replay baseline, not an argument of the
           // target RPC. Pull it out of the encrypted envelope and hand it to
           // the database-owned conflict guard BEFORE applying anything.
@@ -115,9 +204,8 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           }
 
           if (verdict is Map && verdict['status'] == 'already_recorded') {
-            // The guard has PROOF of application (status='applied' since …0189). Skipping the target
-            // on a mere pending row used to lose the write after a timeout — security H1.
-            await _rebaseLaterWrites(ref, entry);
+            // The guard has PROOF of application (status='applied' since …0189).
+            // Do not blindly rebase onto an unknown external edit.
             return true;
           }
 
@@ -144,8 +232,8 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           // entry goes through the normal backoff/dead-letter path rather
           // than being silently dropped as "done".
           debugPrint(
-            'OutboxReplayServiceNotifier: replay failed for '
-            '${entry.idempotencyKey} (${entry.operation}): ${e.message}',
+            'OutboxReplayServiceNotifier: op=${entry.operation} '
+            'refusal_code=${e.code ?? 'postgrest_error'}',
           );
           return false;
         }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../../core/auth/active_facility_provider.dart';
 import '../../../../core/l10n/app_date_format.dart';
 import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_color_tokens.dart';
@@ -22,6 +23,7 @@ import '../../lookup/data/clinician_lookup_repository.dart'
     show ClinicianLookupException;
 import '../../lookup/providers/clinician_lookup_provider.dart';
 import '../domain/worklist_summary.dart';
+import '../data/worklist_repository.dart' show WorklistException;
 import '../providers/worklist_provider.dart';
 
 /// The D4-02 clinician worklist — the SHARED dense home body for BOTH the doctor
@@ -65,29 +67,57 @@ class ClinicianWorklistScreen extends ConsumerWidget {
     final email = ref.watch(authStateProvider).value?.email ?? '';
     final name = shellDisplayNameFromEmail(email, fallback: roleLabel);
 
-    // The acting facility defaults to the primary membership server-side (null arg).
-    final async = ref.watch(worklistProvider(null));
-    final facilityName = async.value?.actingFacilityName;
+    final facilitiesAsync = ref.watch(myFacilitiesProvider);
+    final facilities = facilitiesAsync.value ?? const <MyFacility>[];
+    final activeFacility = ref.watch(activeFacilityProvider);
+    final selectedOrgId = activeFacility?.organizationId;
+    final needsFacilityPick =
+        facilities.length > 1 && selectedOrgId == null;
+
+    final async = ref.watch(worklistProvider(selectedOrgId));
+    final facilityName =
+        activeFacility?.name ?? async.value?.actingFacilityName;
 
     return Column(
       children: [
         ShellGlassHeader(
           greeting: l10n.shellGreeting(name),
           roleLabel: roleLabel,
-          trailing: facilityName == null
-              ? null
-              : _FacilityChip(label: l10n.worklistFacilityChip(facilityName)),
+          trailing: facilities.length > 1
+              ? _FacilitySwitcherChip(
+                  facilities: facilities,
+                  selectedOrgId: selectedOrgId,
+                  label: facilityName != null
+                      ? l10n.worklistFacilityChip(facilityName)
+                      : 'Select facility',
+                  onSelected: (orgId) =>
+                      ref.read(selectedFacilityProvider.notifier).select(orgId),
+                )
+              : (facilityName == null
+                  ? null
+                  : _FacilityChip(
+                      label: l10n.worklistFacilityChip(facilityName))),
         ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () async =>
-                ref.read(worklistProvider(null).notifier).refresh(),
-            child: async.when(
-              loading: () => const _WorklistSkeleton(),
-              error: (_, __) => _WorklistError(
-                onRetry: () =>
-                    ref.read(worklistProvider(null).notifier).refresh(),
-              ),
+          child: needsFacilityPick
+              ? _FacilityPickerPrompt(
+                  facilities: facilities,
+                  onSelected: (orgId) =>
+                      ref.read(selectedFacilityProvider.notifier).select(orgId),
+                )
+              : RefreshIndicator(
+                  onRefresh: () async => ref
+                      .read(worklistProvider(selectedOrgId).notifier)
+                      .refresh(),
+                  child: async.when(
+                    loading: () => const _WorklistSkeleton(),
+                    error: (err, __) => _WorklistError(
+                      errorMessage:
+                          err is WorklistException ? err.message : null,
+                      onRetry: () => ref
+                          .read(worklistProvider(selectedOrgId).notifier)
+                          .refresh(),
+                    ),
               data: (w) => ListView(
                 padding: EdgeInsetsDirectional.all(dimens.md),
                 children: [
@@ -118,6 +148,138 @@ class ClinicianWorklistScreen extends ConsumerWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _FacilitySwitcherChip extends StatelessWidget {
+  const _FacilitySwitcherChip({
+    required this.facilities,
+    required this.selectedOrgId,
+    required this.label,
+    required this.onSelected,
+  });
+
+  final List<MyFacility> facilities;
+  final String? selectedOrgId;
+  final String label;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final dimens = context.wumiDimens;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: PopupMenuButton<String>(
+        initialValue: selectedOrgId,
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          for (final f in facilities)
+            PopupMenuItem<String>(
+              value: f.organizationId,
+              child: Row(
+                children: [
+                  Icon(
+                    f.organizationId == selectedOrgId
+                        ? Symbols.check_circle
+                        : Symbols.location_on,
+                    size: 18,
+                  ),
+                  SizedBox(width: dimens.sm),
+                  Expanded(child: Text(f.name)),
+                ],
+              ),
+            ),
+        ],
+        child: Container(
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: dimens.sm,
+            vertical: dimens.xs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColorTokens.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(dimens.radiusSm),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Symbols.location_on,
+                size: 14,
+                color: AppColorTokens.white,
+              ),
+              SizedBox(width: dimens.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppColorTokens.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
+              ),
+              SizedBox(width: dimens.xs),
+              const Icon(
+                Symbols.expand_more,
+                size: 16,
+                color: AppColorTokens.white,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FacilityPickerPrompt extends StatelessWidget {
+  const _FacilityPickerPrompt({
+    required this.facilities,
+    required this.onSelected,
+  });
+
+  final List<MyFacility> facilities;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.wumiColors;
+    final dimens = context.wumiDimens;
+    return ListView(
+      padding: EdgeInsetsDirectional.all(dimens.xl),
+      children: [
+        SizedBox(height: dimens.lg),
+        Icon(Symbols.domain, size: 48, color: colors.primary),
+        SizedBox(height: dimens.md),
+        Text(
+          'Select a facility',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        SizedBox(height: dimens.sm),
+        Text(
+          'Select one facility before opening the worklist.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: colors.textSecondary),
+        ),
+        SizedBox(height: dimens.lg),
+        for (final f in facilities)
+          Padding(
+            padding: EdgeInsetsDirectional.only(bottom: dimens.sm),
+            child: Card(
+              child: ListTile(
+                leading: Icon(Symbols.location_on, color: colors.primary),
+                title: Text(f.name),
+                subtitle: f.role.isNotEmpty ? Text(f.role) : null,
+                trailing: const Icon(Symbols.chevron_right),
+                onTap: () => onSelected(f.organizationId),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -886,9 +1048,10 @@ class _WorklistEmpty extends StatelessWidget {
 }
 
 class _WorklistError extends StatelessWidget {
-  const _WorklistError({required this.onRetry});
+  const _WorklistError({required this.onRetry, this.errorMessage});
 
   final VoidCallback onRetry;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -908,7 +1071,7 @@ class _WorklistError extends StatelessWidget {
         ),
         SizedBox(height: dimens.sm),
         Text(
-          l10n.worklistErrorBody,
+          errorMessage ?? l10n.worklistErrorBody,
           textAlign: TextAlign.center,
           style: Theme.of(
             context,

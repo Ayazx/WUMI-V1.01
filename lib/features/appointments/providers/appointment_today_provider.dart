@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/auth/active_facility_provider.dart';
 import '../../../core/auth/supabase_provider.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../data/appointment_repository.dart';
@@ -77,29 +78,10 @@ Future<ScheduleContext> scheduleContext(Ref ref) async {
   final selfPractitionerId =
       practitioners.isEmpty ? null : practitioners.first['id'] as String?;
 
-  final memberships = await supabase
-      .from('facility_memberships')
-      .select('facility_id')
-      .eq('user_id', uid)
-      // NULL facility_id is a GLOBAL membership (`…0004`), which is not a place
-      // a schedule can be read at — excluded here exactly as the server's
-      // NULLS LAST + LIMIT 1 excludes it whenever a real facility exists.
-      .not('facility_id', 'is', null)
-      .order('facility_id', ascending: true)
-      .limit(1);
-  final organizationId =
-      memberships.isEmpty ? null : memberships.first['facility_id'] as String?;
-
-  String? facilityName;
-  if (organizationId != null) {
-    final facilities = await supabase
-        .from('facilities')
-        .select('name')
-        .eq('id', organizationId)
-        .limit(1);
-    facilityName =
-        facilities.isEmpty ? null : facilities.first['name'] as String?;
-  }
+  await ref.watch(myFacilitiesProvider.future);
+  final activeFacility = ref.watch(activeFacilityProvider);
+  final organizationId = activeFacility?.organizationId;
+  final facilityName = activeFacility?.name;
 
   return ScheduleContext(
     selfPractitionerId: selfPractitionerId,

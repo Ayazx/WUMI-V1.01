@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/outbox/outbox_database.dart';
+import '../../../../core/outbox/outbox_entries.dart';
 
 import '../../../../core/net/offline_detection.dart';
 import '../domain/patient_lookup_result.dart';
@@ -20,6 +26,7 @@ class ClinicianLookupException implements Exception {
   const ClinicianLookupException(
     this.message, {
     this.isCnicMatchesExistingRecord = false,
+    this.isOffline = false,
   });
 
   /// User-facing, localized message (the caller passes the localized string).
@@ -27,6 +34,10 @@ class ClinicianLookupException implements Exception {
 
   /// True iff the server raised `cnic_matches_existing_record` (unclaimed dup).
   final bool isCnicMatchesExistingRecord;
+
+  /// True iff the failure is a connectivity/offline error (P-12: durable offline retry is safe
+  /// because registration is request-idempotent + server-authoritative).
+  final bool isOffline;
 
   @override
   String toString() => 'ClinicianLookupException: $message';
@@ -69,6 +80,7 @@ class ClinicianLookupRepository {
     String? email,
     required String errorMessage,
     String? cnicMatchesExistingRecordMessage,
+    String? requestId,
   }) async {
     try {
       final result = await _supabase.rpc('api_register_patient', params: {
@@ -79,23 +91,95 @@ class ClinicianLookupRepository {
         'p_gender': gender,
         'p_phone': phone,
         'p_email': email,
+        // P-12: request idempotency; same key + same payload replays original outcome, no duplicate.
+        'p_request_id': requestId,
       }) as Map<String, dynamic>;
       return RegisterResult.fromJson(result);
     } on PostgrestException catch (e) {
-      if (e.message.contains(_cnicMatchesExistingRecordSignal)) {
+      final m = e.message;
+      if (m.contains(_cnicMatchesExistingRecordSignal)) {
         throw ClinicianLookupException(
           cnicMatchesExistingRecordMessage ?? errorMessage,
           isCnicMatchesExistingRecord: true,
         );
       }
+      if (m.contains('invalid_cnic')) {
+        throw const ClinicianLookupException(
+          'Invalid CNIC format. Please check and try again.',
+        );
+      }
+      if (m.contains('invalid_phone')) {
+        throw const ClinicianLookupException(
+          'Invalid phone number format. Please check and try again.',
+        );
+      }
+      if (m.contains('invalid_request_id') || m.contains('invalid_argument')) {
+        throw const ClinicianLookupException(
+          'Invalid registration details. Please check your entries.',
+        );
+      }
+      if (m.contains('idempotency_conflict')) {
+        throw const ClinicianLookupException(
+          'A different registration was already submitted with this request ID.',
+        );
+      }
+      if (m.contains('not_authorized') || m.contains('not_authenticated')) {
+        throw const ClinicianLookupException(
+          'You are not authorized to register patients.',
+        );
+      }
       throw ClinicianLookupException(errorMessage);
     } catch (e) {
-      if (looksOffline(e)) throw ClinicianLookupException(errorMessage);
+      if (looksOffline(e)) throw ClinicianLookupException(errorMessage, isOffline: true);
       rethrow;
     }
   }
 
-  /// Identity-only lookup by raw-13 CNIC (`api_lookup_patient`). Returns
+    /// P-12 offline patient registration: durable, encrypted, request-idempotent.
+  /// Captures a NEW registration while offline onto the existing outbox; replay calls
+  /// authoritative `api_register_patient` with the ORIGINAL client key (p_request_id).
+  /// Pending != server-confirmed; no auto-merge; no PHI in logs; no second identity system.
+  /// Returns the stable request key. Reuses `OutboxEligibleOp.patientRegister`.
+  static String _uuidV4() {
+    final rnd = Random.secure();
+    final b = List<int>.generate(16, (_) => rnd.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40; // version 4
+    b[8] = (b[8] & 0x3f) | 0x80; // variant
+    String hex(int i) => b[i].toRadixString(16).padLeft(2, '0');
+    return '${hex(0)}${hex(1)}${hex(2)}${hex(3)}-${hex(4)}${hex(5)}-${hex(6)}${hex(7)}-${hex(8)}${hex(9)}-${hex(10)}${hex(11)}${hex(12)}${hex(13)}${hex(14)}${hex(15)}';
+  }
+  Future<String> registerPatientOffline(
+    OutboxDatabase outbox, {
+    required String cnic,
+    required String givenName,
+    required String familyName,
+    required DateTime birthDate,
+    required String gender,
+    required String phone,
+    String? email,
+    String? requestId,
+  }) async {
+    final key = requestId ?? _uuidV4();
+    final payload = jsonEncode(<String, dynamic>{
+      'p_cnic': cnic,
+      'p_given_name': givenName,
+      'p_family_name': familyName,
+      'p_birth_date': birthDate.toIso8601String().split('T').first,
+      'p_gender': gender,
+      'p_phone': phone,
+      'p_email': email,
+      'p_request_id': key,
+    });
+    await outbox.enqueue(
+      op: OutboxEligibleOp.patientRegister,
+      idempotencyKey: key,
+      operation: 'api_register_patient',
+      payload: payload,
+    );
+    return key; // caller shows Pending sync until server confirms
+  }
+
+/// Identity-only lookup by raw-13 CNIC (`api_lookup_patient`). Returns
   /// `found=false` for a bare not-found (no audit row); a non-provider caller is
   /// rejected server-side (mapped to [ClinicianLookupException]).
   Future<PatientLookupResult> lookupByCnic(
@@ -111,7 +195,7 @@ class ClinicianLookupRepository {
     } on PostgrestException {
       throw ClinicianLookupException(errorMessage);
     } catch (e) {
-      if (looksOffline(e)) throw ClinicianLookupException(errorMessage);
+      if (looksOffline(e)) throw ClinicianLookupException(errorMessage, isOffline: true);
       rethrow;
     }
   }
@@ -133,7 +217,7 @@ class ClinicianLookupRepository {
     } on PostgrestException {
       throw ClinicianLookupException(errorMessage);
     } catch (e) {
-      if (looksOffline(e)) throw ClinicianLookupException(errorMessage);
+      if (looksOffline(e)) throw ClinicianLookupException(errorMessage, isOffline: true);
       rethrow;
     }
   }
@@ -157,7 +241,7 @@ class ClinicianLookupRepository {
     } on PostgrestException {
       throw ClinicianLookupException(errorMessage);
     } catch (e) {
-      if (looksOffline(e)) throw ClinicianLookupException(errorMessage);
+      if (looksOffline(e)) throw ClinicianLookupException(errorMessage, isOffline: true);
       rethrow;
     }
   }

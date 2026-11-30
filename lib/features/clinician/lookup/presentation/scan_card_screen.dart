@@ -47,6 +47,7 @@ class _ScanCardScreenState extends ConsumerState<ScanCardScreen> {
   }
 
   Future<void> _resolveDebugToken() async {
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     await ref
         .read(clinicianLookupProvider.notifier)

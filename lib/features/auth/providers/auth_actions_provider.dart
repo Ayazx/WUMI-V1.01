@@ -1,5 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../admin/presentation/widgets/step_up_dialog.dart'
+    show recentStepUpProvider;
 import '../data/auth_repository.dart';
 import 'auth_state_provider.dart';
 
@@ -89,7 +91,8 @@ class AuthActions extends _$AuthActions {
     if (!ref.mounted) return;
     state = result;
     if (!result.hasError) {
-      // Force the auth-state provider to recompute (now signed out).
+      // Clear per-session step-up elevation and force auth-state recompute.
+      ref.invalidate(recentStepUpProvider);
       ref.invalidate(authStateProvider);
     }
   }

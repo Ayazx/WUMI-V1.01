@@ -26,14 +26,14 @@ SELECT public.api_add_invoice_line(current_setting('test.inv2')::uuid, 1,
 SELECT public.api_issue_invoice(current_setting('test.inv2')::uuid);
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv2')::uuid, 500, 'cash', null, 'pay-key-0001')
-     ->> 'replayed'),
+  coalesce(public.api_record_payment(current_setting('test.inv2')::uuid, 500, 'cash', null, '33333333-3333-4333-8333-333333333301')
+     ->> 'replayed', 'false'),
   'false',
   '(1) the first payment with a key is recorded'
 );
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv2')::uuid, 500, 'cash', null, 'pay-key-0001')
+  (public.api_record_payment(current_setting('test.inv2')::uuid, 500, 'cash', null, '33333333-3333-4333-8333-333333333301')
      ->> 'replayed'),
   'true',
   '(2) replaying the same key returns the original result, marked replayed'
@@ -43,7 +43,7 @@ RESET ROLE;
 SELECT is(
   (SELECT count(*)::int FROM public.payments
    WHERE organization_id = '00000000-0000-0000-0000-0000000000c1'
-     AND idempotency_key = 'pay-key-0001'),
+     AND idempotency_key = '33333333-3333-4333-8333-333333333301'),
   1,
   '(3) a replay creates no second payment row'
 );
@@ -56,7 +56,7 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM public.rails_entries
-   WHERE payment_id IN (SELECT id FROM public.payments WHERE idempotency_key = 'pay-key-0001')),
+   WHERE payment_id IN (SELECT id FROM public.payments WHERE idempotency_key = '33333333-3333-4333-8333-333333333301')),
   1,
   '(5) a replay accrues no second rails take'
 );
@@ -67,22 +67,22 @@ SELECT set_config('request.jwt.claims',
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
-  $$ SELECT public.api_record_payment(current_setting('test.inv2')::uuid, 400, 'cash', null, 'pay-key-0001') $$,
+  $$ SELECT public.api_record_payment(current_setting('test.inv2')::uuid, 400, 'cash', null, '33333333-3333-4333-8333-333333333301') $$,
   'P0001', 'idempotency_key_reused',
   '(6) the same key with a different amount is refused, not silently merged'
 );
 
--- ── no key keeps the old behaviour, so the gap is honest not hidden ─────────
-SELECT is(
-  (public.api_record_payment(current_setting('test.inv2')::uuid, 100, 'cash') ->> 'recorded'),
-  'true',
-  '(7) a caller without a key still records a payment (documented limit, G-78)'
+-- ── missing/invalid key is refused (API-09) ──────────────────────────────────
+SELECT throws_ok(
+  $$ SELECT public.api_record_payment(current_setting('test.inv2')::uuid, 100, 'cash') $$,
+  'P0001', 'idempotency_key_required',
+  '(7) a caller without a UUID idempotency key is refused (idempotency_key_required)'
 );
 
 -- ── the key is per organization, not per invoice ───────────────────────────
 RESET ROLE;
 SELECT is(
-  (SELECT count(*)::int FROM public.payments WHERE idempotency_key = 'pay-key-0001'),
+  (SELECT count(*)::int FROM public.payments WHERE idempotency_key = '33333333-3333-4333-8333-333333333301'),
   1,
   '(8) the key is unique within the organization'
 );

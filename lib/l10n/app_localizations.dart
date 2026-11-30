@@ -7372,6 +7372,18 @@ abstract class AppLocalizations {
   /// **'Check this record'**
   String get clinicianRegisterDuplicateProbe;
 
+  /// SnackBar copy when a patient registration is queued offline (P-12)
+  ///
+  /// In en, this message translates to:
+  /// **'Pending sync — saved offline, will sync when connected.'**
+  String get clinicianRegisterPendingSync;
+
+  /// SnackBar copy when a patient registration is queued offline and a photo was selected
+  ///
+  /// In en, this message translates to:
+  /// **'Pending sync — saved offline, will sync when connected. Photo upload requires a connection and was not queued.'**
+  String get clinicianRegisterPendingSyncWithPhoto;
+
   /// Action to capture an optional patient photo (DF-41)
   ///
   /// In en, this message translates to:

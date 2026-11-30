@@ -90,6 +90,8 @@ SELECT is(
 -- revoke only itself. These two assertions pin the rule that replaced the accident.
 INSERT INTO public.facility_memberships (user_id, facility_id, role) VALUES
   ('ca000000-0000-0000-0000-000000000003', NULL, 'super_admin');
+INSERT INTO authz.super_admin_access (actor_uid, organization_id, reason, ticket_ref, expires_at)
+VALUES ('ca000000-0000-0000-0000-000000000003', 'cb000000-0000-0000-0000-000000000001', 'pgTAP G-41 break-glass grant', 'TEST-09', now() + interval '1 hour');
 
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','ca000000-0000-0000-0000-000000000003')::text, true);

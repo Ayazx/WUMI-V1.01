@@ -93,7 +93,15 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text(_errorMessage(l10n, next.actionError!))),
+            SnackBar(
+              content: Text(_errorMessage(l10n, next.actionError!)),
+              action: next.actionError == EncounterErrorKind.conflict
+                  ? SnackBarAction(
+                      label: 'Reload',
+                      onPressed: () => _notifier.reloadVersion(),
+                    )
+                  : null,
+            ),
           );
       }
     });
@@ -239,6 +247,8 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
         EncounterErrorKind.notEditable => l10n.encounterErrorNotEditable,
         EncounterErrorKind.notFound => l10n.encounterErrorNotFound,
         EncounterErrorKind.permissionDenied => l10n.encounterErrorPermission,
+        EncounterErrorKind.conflict =>
+          'This encounter was modified elsewhere. Reload to get the latest version.',
         EncounterErrorKind.generic => l10n.encounterErrorGeneric,
       };
 

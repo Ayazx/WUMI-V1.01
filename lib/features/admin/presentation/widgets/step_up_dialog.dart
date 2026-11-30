@@ -118,8 +118,9 @@ class _StepUpDialogState extends ConsumerState<_StepUpDialog> {
         params: {'p_password': _passwordCtrl.text},
       );
       if (ok == true) {
+        if (!mounted) return;
         ref.read(recentStepUpProvider.notifier).markVerified();
-        if (mounted) Navigator.of(context).pop(StepUpResult.verified);
+        Navigator.of(context).pop(StepUpResult.verified);
       } else if (mounted) {
         setState(() {
           _busy = false;

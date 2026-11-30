@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../crypto/column_cipher.dart';
 import '../outbox/outbox_database.dart';
@@ -59,5 +60,19 @@ class LocalPurgeService {
 
     // 3. All secure storage (tokens + PHI + drafts). Idempotent w.r.t. step 1.
     await _secureStorage.deleteAll();
+
+    // 4. Purge persisted outbox base_version tokens (G-26 / G-27).
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs
+          .getKeys()
+          .where((k) => k.startsWith('wumi.outbox.base_version.'))
+          .toList();
+      for (final k in keys) {
+        await prefs.remove(k);
+      }
+    } catch (_) {
+      // No platform channel in unit tests.
+    }
   }
 }

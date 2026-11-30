@@ -123,6 +123,10 @@ class OutboxReplayService {
       // Re-check real connectivity; drain if online.
       _connectivity.checkConnectivity().then((results) {
         if (_isOnline(results)) _drain();
+      }).catchError((Object e) {
+        debugPrint(
+          'OutboxReplayService: connectivity check failed (${e.runtimeType})',
+        );
       });
     }
   }

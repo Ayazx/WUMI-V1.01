@@ -81,6 +81,8 @@ void main() {
             phone: any(named: 'phone'),
             email: any(named: 'email'),
             errorMessage: any(named: 'errorMessage'),
+            cnicMatchesExistingRecordMessage: any(named: 'cnicMatchesExistingRecordMessage'),
+            requestId: any(named: 'requestId'),
           )).thenAnswer((_) => answer());
     }
 
@@ -158,6 +160,7 @@ void main() {
               errorMessage: any(named: 'errorMessage'),
               cnicMatchesExistingRecordMessage:
                   any(named: 'cnicMatchesExistingRecordMessage'),
+              requestId: any(named: 'requestId'),
             )).thenAnswer((_) async => RegisterResult.fromJson(const {
               'status': 'registered',
               'patient_id': 'p1',

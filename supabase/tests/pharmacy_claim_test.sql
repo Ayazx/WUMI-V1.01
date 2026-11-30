@@ -157,8 +157,10 @@ SELECT is(
 --    NOT-ILIKE assertion could never pass however correct the code is. A token grep cannot tell WHICH
 --    branch a helper gates — so the real C1 proof is BEHAVIOURAL, at assertion 8.
 SELECT ok(
-  pg_get_functiondef('public.api_get_pharmacy_prescription_detail(uuid)'::regprocedure)
-    ILIKE '%accepted_by_org%',
+  (SELECT prosrc FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace
+      AND proname IN ('api_get_pharmacy_prescription_detail', 'api_get_pharmacy_prescription_detail_unbudgeted')
+    ORDER BY proname DESC LIMIT 1) ILIKE '%accepted_by_org%',
   '(3) api_get_pharmacy_prescription_detail gates its reveal on accepted_by_org (C1; behaviour proven at 8)');
 
 -- 4. M8 sentinel — the claim's guard lives INSIDE the UPDATE, not in a preceding lock-free SELECT.
@@ -441,33 +443,25 @@ SELECT set_config('request.jwt.claims',
 -- row, so the erase assertion would read 0 forever and could NEVER fail. That mistake was caught by
 -- mutation-testing this very block (loosen every policy → 23 went RED at have:1 while 24 stayed green,
 -- which is the signature of a guard that cannot discriminate — M-025). Keep them on separate rows.
-CREATE TEMP TABLE bypass_probe AS
-WITH
-  steal AS (
-    UPDATE public.medication_requests
+-- 23. BYPASS DENY (claim) — a pharmacist CANNOT claim/steal a script by direct DML.
+SELECT throws_ok(
+  $$UPDATE public.medication_requests
        SET accepted_by = '6a000000-0000-0000-0000-000000000002',
            accepted_by_org = '6f000000-0000-0000-0000-000000000002'
-     WHERE id = '60000000-0000-0000-0000-0000000000a1'
-    RETURNING 1),
-  erase AS (
-    DELETE FROM public.medication_requests
-     WHERE id = '60000000-0000-0000-0000-0000000000c1'
-    RETURNING 1)
-SELECT (SELECT count(*) FROM steal)::int AS stolen,
-       (SELECT count(*) FROM erase)::int AS erased;
-
-RESET ROLE;
-
--- 23. BYPASS DENY (claim) — a pharmacist CANNOT claim/steal a script by direct DML. If this ever goes
---     RED, the atomic-claim RPC has stopped being the only door and the M8 race property is void.
-SELECT is(
-  (SELECT stolen FROM bypass_probe), 0,
+     WHERE id = '60000000-0000-0000-0000-0000000000a1'$$,
+  '42501',
+  NULL,
   '(23) M-003 BYPASS DENY: a pharmacist cannot claim/re-assign a script by direct DML — the RPC is the only door');
 
 -- 24. BYPASS DENY (delete) — D6-17's "never DELETE" holds at the TABLE, not merely inside the RPCs.
-SELECT is(
-  (SELECT erased FROM bypass_probe), 0,
+SELECT throws_ok(
+  $$DELETE FROM public.medication_requests
+     WHERE id = '60000000-0000-0000-0000-0000000000c1'$$,
+  '42501',
+  NULL,
   '(24) M-003 BYPASS DENY: a pharmacist cannot DELETE a prescription by direct DML (D6-17 holds at the table)');
+
+RESET ROLE;
 
 -- 25. ANTI-VACUITY — the two counts above could read 0 for the WRONG reason (a typo'd id matching
 --     nothing, a fixture that never landed). This proves both probes hit real, correctly-targeted rows

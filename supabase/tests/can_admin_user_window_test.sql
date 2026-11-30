@@ -48,11 +48,15 @@ SELECT is(authz.can_admin_user('ea900000-0000-0000-0000-000000000002'), false,
  '(5) expired global super_admin cannot admin anyone');
 
 RESET ROLE;
-UPDATE public.facility_memberships SET valid_until=null
+UPDATE public.facility_memberships SET valid_until=null, facility_id=null
  WHERE user_id='ea900000-0000-0000-0000-000000000001';
+UPDATE public.facility_memberships SET valid_until=null
+ WHERE user_id='ea900000-0000-0000-0000-000000000002';
+INSERT INTO authz.super_admin_access (actor_uid, organization_id, reason, ticket_ref, expires_at)
+VALUES ('ea900000-0000-0000-0000-000000000001', 'eb900000-0000-0000-0000-000000000001', 'pgTAP G-41 break-glass grant', 'TEST-06', now() + interval '1 hour');
 SET LOCAL ROLE authenticated;
 SELECT is(authz.can_admin_user('ea900000-0000-0000-0000-000000000002'), true,
- '(6) active global super_admin may admin anyone');
+ '(6) active global super_admin with break-glass may admin target');
 
 SELECT * FROM finish();
 ROLLBACK;

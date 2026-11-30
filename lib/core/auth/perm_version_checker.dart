@@ -72,7 +72,9 @@ Future<void> checkAndRefreshPermVersion(
     }
   } catch (e) {
     // Offline / RPC error / transient auth error — never propagate.
-    debugPrint('[perm_version] staleness check skipped: $e');
+    debugPrint(
+      '[perm_version] op=staleness_check refusal_code=${e.runtimeType}',
+    );
   } finally {
     // (6) Always release the breaker so the next check can run.
     breaker.setChecking(false);

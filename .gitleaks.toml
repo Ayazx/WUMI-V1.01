@@ -1,0 +1,22 @@
+title = "Wumi Health Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "instatic-pat"
+description = "Instatic CMS Personal Access Token"
+regex = '''imcp_pat_[A-Za-z0-9_-]{16,}'''
+tags = ["key", "instatic"]
+
+[[rules]]
+id = "supabase-access-token"
+description = "Supabase Personal Access Token"
+regex = '''sbp_[a-f0-9]{32,}'''
+tags = ["key", "supabase"]
+
+[[rules]]
+id = "private-key-header"
+description = "PEM Private Key Header"
+regex = '''-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----'''
+tags = ["key", "private-key"]

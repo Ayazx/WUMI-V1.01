@@ -93,6 +93,9 @@ class EncounterNotifier extends _$EncounterNotifier {
     ref.onDispose(() => _saveTimer?.cancel());
     _loadBands();
     _restore();
+    if (args.encounterId != null) {
+      _hydrateUpdatedAt(args.encounterId!);
+    }
     return EncounterFormState(
       draft: EncounterDraft(
         encounterId: args.encounterId,
@@ -101,6 +104,37 @@ class EncounterNotifier extends _$EncounterNotifier {
         patientName: args.patientName,
         vitals: kStandardVitals,
       ),
+    );
+  }
+
+  Future<String?> _safeFetchUpdatedAt(
+      EncounterRepository repo, String encounterId) async {
+    try {
+      return await repo.fetchEncounterUpdatedAt(encounterId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _hydrateUpdatedAt(String encounterId) async {
+    final ts = await _safeFetchUpdatedAt(
+        ref.read(encounterRepositoryProvider), encounterId);
+    if (!ref.mounted || ts == null) return;
+    if (state.draft.updatedAt == null) {
+      state = state.copyWith(draft: state.draft.copyWith(updatedAt: ts));
+    }
+  }
+
+  /// Refreshes the optimistic lock token after an [EncounterErrorKind.conflict].
+  Future<void> reloadVersion() async {
+    final id = state.draft.encounterId;
+    if (id == null) return;
+    final ts =
+        await _safeFetchUpdatedAt(ref.read(encounterRepositoryProvider), id);
+    if (!ref.mounted || ts == null) return;
+    state = state.copyWith(
+      draft: state.draft.copyWith(updatedAt: ts),
+      clearActionError: true,
     );
   }
 
@@ -251,14 +285,21 @@ class EncounterNotifier extends _$EncounterNotifier {
         // COALESCEs on the UPDATE path so a re-save never clears them).
         partOfEncounterId: _args.partOfEncounterId,
         episodeOfCareId: _args.episodeOfCareId,
+        expectedUpdatedAt: d.encounterId != null ? d.updatedAt : null,
       );
+      final latestUpdatedAt = await _safeFetchUpdatedAt(repo, id);
       // Idempotency (fix): persist the created id into the draft IMMEDIATELY, before
       // the child diagnosis/vital/finalize RPCs run. If one of them throws, the
       // `on EncounterException` catch keeps the draft — and now that draft carries the
       // real encounterId, so the debounced local save persists it and a retry
       // UPDATEs THIS encounter (idempotent) instead of creating a SECOND in-progress
       // encounter (which would orphan the first with its partial diagnoses).
-      state = state.copyWith(draft: state.draft.copyWith(encounterId: id));
+      state = state.copyWith(
+        draft: state.draft.copyWith(
+          encounterId: id,
+          updatedAt: latestUpdatedAt,
+        ),
+      );
       var rank = 1;
       for (final dx in d.diagnoses) {
         await repo.addDiagnosis(

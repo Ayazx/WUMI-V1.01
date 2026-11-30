@@ -6295,6 +6295,16 @@
     "description": "CTA routing to the claim-probe for a duplicate unclaimed CNIC"
   },
 
+  "clinicianRegisterPendingSync": "Pending sync — saved offline, will sync when connected.",
+  "@clinicianRegisterPendingSync": {
+    "description": "SnackBar copy when a patient registration is queued offline (P-12)"
+  },
+
+  "clinicianRegisterPendingSyncWithPhoto": "Pending sync — saved offline, will sync when connected. Photo upload requires a connection and was not queued.",
+  "@clinicianRegisterPendingSyncWithPhoto": {
+    "description": "SnackBar copy when a patient registration is queued offline and a photo was selected"
+  },
+
   "clinicianPhotoAdd": "Add patient photo",
   "@clinicianPhotoAdd": {
     "description": "Action to capture an optional patient photo (DF-41)"

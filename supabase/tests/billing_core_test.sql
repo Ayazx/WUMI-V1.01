@@ -85,19 +85,19 @@ SELECT is(
 );
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv')::uuid, 1000, 'cash') ->> 'status'),
+  (public.api_record_payment(current_setting('test.inv')::uuid, 1000, 'cash', NULL, '11111111-1111-4111-8111-111111111101') ->> 'status'),
   'partially_paid',
   '(12) a part payment moves the invoice to partially_paid'
 );
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv')::uuid, 99999, 'cash') ->> 'reason'),
+  (public.api_record_payment(current_setting('test.inv')::uuid, 99999, 'cash', NULL, '11111111-1111-4111-8111-111111111102') ->> 'reason'),
   'exceeds_outstanding',
   '(13) a payment larger than the outstanding balance is refused'
 );
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv')::uuid, 2100, 'card', 'POS-1') ->> 'status'),
+  (public.api_record_payment(current_setting('test.inv')::uuid, 2100, 'card', 'POS-1', '11111111-1111-4111-8111-111111111103') ->> 'status'),
   'paid',
   '(14) settling the balance marks the invoice paid'
 );

@@ -63,9 +63,9 @@ SELECT is(
      'operations', c ->> 'operations', 'billing', c ->> 'billing')
    FROM public.api_get_my_dashboard_capabilities(
      'db000000-0000-0000-0000-000000000001') c),
-  jsonb_build_object('reception','false','merge','true',
+  jsonb_build_object('reception','true','merge','true',
                      'operations','true','billing','true'),
-  '(3) a clinic_admin sees merge/ops/billing but NOT reception — matches G-83 RPC refusal');
+  '(3) a clinic_admin sees reception (P-08b patient.register) + merge/ops/billing');
 
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','da000000-0000-0000-0000-000000000003')::text, true);
@@ -108,6 +108,11 @@ SELECT is(
   jsonb_build_object('reception','true','queue','true','schedule','true'),
   '(7) a nurse sees the front-desk trio');
 
+RESET ROLE;
+INSERT INTO authz.super_admin_access (actor_uid, organization_id, reason, ticket_ref, expires_at)
+VALUES ('da000000-0000-0000-0000-000000000007', 'db000000-0000-0000-0000-000000000001', 'pgTAP G-41 break-glass grant', 'TEST-08', now() + interval '1 hour');
+SET LOCAL ROLE authenticated;
+
 SELECT set_config('request.jwt.claims',
   json_build_object('sub','da000000-0000-0000-0000-000000000007')::text, true);
 SELECT is(
@@ -139,6 +144,7 @@ SELECT throws_ok(
 RESET ROLE;
 INSERT INTO authz.user_permission_overrides (user_id, permission, effect, facility_id) VALUES
   ('da000000-0000-0000-0000-000000000001','encounter.write','deny','db000000-0000-0000-0000-000000000001'),
+  ('da000000-0000-0000-0000-000000000001','patient.register','deny','db000000-0000-0000-0000-000000000001'),
   ('da000000-0000-0000-0000-000000000003','billing.manage','grant','db000000-0000-0000-0000-000000000001');
 SET LOCAL ROLE authenticated;
 

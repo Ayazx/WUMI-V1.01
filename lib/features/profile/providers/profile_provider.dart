@@ -97,7 +97,7 @@ class ProfileNotifier extends _$ProfileNotifier {
 
     if (!isOnline) {
       await _enqueue(
-        'update_emergency_contact',
+        'api_update_emergency_contact',
         ProfileRepository.emergencyContactPayload(name: name, phone: phone),
         online: isOnline,
       );
@@ -135,6 +135,7 @@ class ProfileNotifier extends _$ProfileNotifier {
     Map<String, dynamic> payload, {
     required bool online,
   }) async {
+    final identityState = await ref.read(patientIdentityProvider.future);
     await enqueuePatientWrite(
       ref,
       db: ref.read(outboxDatabaseProvider),
@@ -142,7 +143,7 @@ class ProfileNotifier extends _$ProfileNotifier {
       idempotencyKey: _generateIdempotencyKey(),
       operation: operation,
       payload: jsonEncode(payload),
-      patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+      patientId: identityState.identity?.id ?? '',
       online: online,
     );
   }

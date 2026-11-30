@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../../core/auth/active_facility_provider.dart';
 import '../../../../core/l10n/app_date_format.dart';
 import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_theme_extension.dart';
@@ -68,13 +69,19 @@ class PatientRecordScreen extends ConsumerWidget {
           loading: () => const _RecordSkeleton(),
           error: (_, __) =>
               _RecordError(patientId: patientId, correlationId: correlationId),
-          data: (summary) => _RecordBody(
-            identity: id,
-            summary: summary,
-            patientId: patientId,
-            encounterId: encounterId,
-            correlationId: correlationId,
-          ),
+          data: (summary) {
+            final orgId = summary.access.activeFacility ??
+                ref.watch(activeFacilityProvider)?.organizationId ??
+                '';
+            return _RecordBody(
+              identity: id,
+              summary: summary,
+              patientId: patientId,
+              encounterId: encounterId,
+              organizationId: orgId,
+              correlationId: correlationId,
+            );
+          },
         ),
       ),
     );
@@ -87,6 +94,7 @@ class _RecordBody extends StatelessWidget {
     required this.summary,
     required this.patientId,
     required this.encounterId,
+    required this.organizationId,
     required this.correlationId,
   });
 
@@ -94,6 +102,7 @@ class _RecordBody extends StatelessWidget {
   final ClinicianSummary summary;
   final String patientId;
   final String? encounterId;
+  final String organizationId;
   final String? correlationId;
 
   @override
@@ -126,6 +135,7 @@ class _RecordBody extends StatelessWidget {
         _DocumentEncounterAction(
           patientId: patientId,
           encounterId: encounterId,
+          organizationId: organizationId,
           patientName: _patientName(identity),
         ),
         if (encounterId != null) ...[
@@ -173,11 +183,13 @@ class _DocumentEncounterAction extends StatelessWidget {
   const _DocumentEncounterAction({
     required this.patientId,
     required this.encounterId,
+    required this.organizationId,
     required this.patientName,
   });
 
   final String patientId;
   final String? encounterId;
+  final String organizationId;
   final String? patientName;
 
   @override
@@ -189,7 +201,7 @@ class _DocumentEncounterAction extends StatelessWidget {
         onPressed: () => context.push(RouteNames.clinicianEncounterPath(
           encounterId: encounterId,
           patientId: patientId,
-          organizationId: '',
+          organizationId: organizationId,
           patientName: patientName,
         )),
         icon: const Icon(Symbols.stethoscope),

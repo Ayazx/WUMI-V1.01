@@ -207,6 +207,7 @@ class ConsentListNotifier extends _$ConsentListNotifier {
 
     if (!isOnline) {
       final payload = jsonEncode({'p_consent_id': consentId});
+      final identityState = await ref.read(patientIdentityProvider.future);
       await enqueuePatientWrite(
             ref,
             db: ref.read(outboxDatabaseProvider),
@@ -214,7 +215,7 @@ class ConsentListNotifier extends _$ConsentListNotifier {
             idempotencyKey: _generateIdempotencyKey(),
             operation: 'api_revoke_consent',
             payload: payload,
-            patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+            patientId: identityState.identity?.id ?? '',
             online: isOnline,
           );
       if (!ref.mounted) return true;

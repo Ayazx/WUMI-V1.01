@@ -45,6 +45,7 @@ class _RegisterPatientScreenState extends ConsumerState<RegisterPatientScreen> {
   String? _gender;
   Uint8List?
   _photoBytes; // SEAM (Plan 07): uploaded via api_create_upload_target.
+  bool _pendingSyncLocked = false;
 
   @override
   void dispose() {
@@ -73,6 +74,7 @@ class _RegisterPatientScreenState extends ConsumerState<RegisterPatientScreen> {
       firstDate: DateTime(1900),
       lastDate: now,
     );
+    if (!mounted) return;
     if (picked != null) setState(() => _dob = picked);
   }
 
@@ -216,6 +218,18 @@ class _RegisterPatientScreenState extends ConsumerState<RegisterPatientScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(state.errorMessage ?? l10n.clinicianRegisterError),
+          ),
+        );
+      case RegisterOutcome.pendingSync:
+        // P-12: captured offline durably; NOT server-confirmed. No patient merge; no fake success.
+        setState(() => _pendingSyncLocked = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _photoBytes != null
+                  ? l10n.clinicianRegisterPendingSyncWithPhoto
+                  : l10n.clinicianRegisterPendingSync,
+            ),
           ),
         );
       case RegisterOutcome.idle:
@@ -384,7 +398,8 @@ class _RegisterPatientScreenState extends ConsumerState<RegisterPatientScreen> {
               SizedBox(
                 height: 52,
                 child: FilledButton(
-                  onPressed: state.submitting ? null : _submit,
+                  onPressed:
+                      (state.submitting || _pendingSyncLocked) ? null : _submit,
                   child: state.submitting
                       ? const SizedBox(
                           height: 20,

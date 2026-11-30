@@ -223,6 +223,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     Map<String, dynamic> payload, {
     required bool online,
   }) async {
+    final identityState = await ref.read(patientIdentityProvider.future);
     await enqueuePatientWrite(
       ref,
       db: ref.read(outboxDatabaseProvider),
@@ -230,7 +231,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
       idempotencyKey: _generateIdempotencyKey(),
       operation: operation,
       payload: jsonEncode(payload),
-      patientId: ref.read(patientIdentityProvider).value?.identity?.id ?? '',
+      patientId: identityState.identity?.id ?? '',
       online: online,
     );
   }

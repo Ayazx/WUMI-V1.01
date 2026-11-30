@@ -92,10 +92,15 @@ Future<int> capturePatientBaseVersion(
 }) async {
   var cached =
       ref.read(patientBaseVersionProvider.notifier).forPatient(patientId);
-  if (!online || patientId.isEmpty) {
-    if (cached == 0 && patientId.isNotEmpty) {
-      cached = await _persistedBaseVersion(patientId);
+  if (cached == 0 && patientId.isNotEmpty) {
+    cached = await _persistedBaseVersion(patientId);
+    if (cached > 0) {
+      ref
+          .read(patientBaseVersionProvider.notifier)
+          .setForPatient(patientId, cached);
     }
+  }
+  if (!online || patientId.isEmpty) {
     return cached;
   }
 
@@ -112,6 +117,28 @@ Future<int> capturePatientBaseVersion(
     // Offline or refused read: keep the cached value for this patient.
   }
   return cached;
+}
+
+/// Reads the live server version directly without falling back to cache.
+Future<int?> readLivePatientBaseVersion(
+  Ref ref,
+  String patientId, {
+  PatientBaseVersionReader reader = _readPatientBaseVersion,
+}) async {
+  if (patientId.isEmpty) return null;
+  try {
+    final live = await reader(ref.read(supabaseClientProvider), patientId);
+    if (live != null && live > 0) {
+      ref
+          .read(patientBaseVersionProvider.notifier)
+          .setForPatient(patientId, live);
+      await _persistBaseVersion(patientId, live);
+      return live;
+    }
+  } catch (_) {
+    // Live read failed; caller must abort rebase rather than guessing.
+  }
+  return null;
 }
 
 /// The enqueue entry point for the production call sites. Captures the baseline
@@ -134,6 +161,11 @@ Future<int> enqueuePatientWrite(
     patientId: patientId,
     reader: reader,
   );
+  if (!online && patientId.isNotEmpty && baseVersion <= 0) {
+    throw StateError(
+      'Cannot queue offline write without a synced base_version for patient.',
+    );
+  }
   return db.enqueue(
     op: op,
     idempotencyKey: idempotencyKey,

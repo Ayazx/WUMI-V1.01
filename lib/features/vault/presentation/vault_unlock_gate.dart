@@ -62,7 +62,7 @@ class _VaultUnlockGateState extends ConsumerState<VaultUnlockGate> {
   }
 
   Future<void> _attemptBiometric() async {
-    if (_biometricAttempted || _busy) return;
+    if (!mounted || _biometricAttempted || _busy) return;
     _biometricAttempted = true;
     final l10n = AppLocalizations.of(context)!;
     setState(() => _busy = true);

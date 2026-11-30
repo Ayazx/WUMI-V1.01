@@ -213,13 +213,11 @@ class _DeadLetterCard extends ConsumerWidget {
             ),
             if (item.isConflict) ...[
               SizedBox(height: dimens.xs),
-              // API-03: a sentence plus the code, never a bare code. This is the
-              // P-05 / G-27 conflict surface — the write was REFUSED, not applied.
-              // shortcut: English-only until the l10n key is added to every .arb
-              // and regenerated; the rest of this screen is localized.
               Text(
-                'Sync conflict (outbox_conflict) — your change was not applied; '
-                'review it before retrying.',
+                item.eligibleOp == OutboxEligibleOp.patientRegister.wireValue
+                    ? 'Registration requires review (duplicate CNIC, already active, or invalid details) — not applied.'
+                    : 'Sync conflict (outbox_conflict) — your change was not applied; '
+                        'review it before retrying.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.consentRevoked,
                     ),
@@ -235,7 +233,11 @@ class _DeadLetterCard extends ConsumerWidget {
                 ),
                 SizedBox(width: dimens.xs),
                 FilledButton(
-                  onPressed: () => _retry(ref),
+                  onPressed: item.isConflict &&
+                          item.eligibleOp ==
+                              OutboxEligibleOp.patientRegister.wireValue
+                      ? null
+                      : () => _retry(ref),
                   child: Text(l10n.outboxRetry),
                 ),
               ],

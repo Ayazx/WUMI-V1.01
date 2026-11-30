@@ -52,7 +52,11 @@ class ColumnCipher {
   /// by Google; data is automatically migrated to custom ciphers on first
   /// access).  The parameter is omitted here — T-00-10 is still mitigated by
   /// the underlying platform storage (Keystore / Keychain).
-  static const _storage = FlutterSecureStorage();
+  static const _storage = FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
 
   // ── Key management ─────────────────────────────────────────────────────────
 
@@ -147,6 +151,61 @@ class ColumnCipher {
 
     final secretBox = SecretBox(cipherText, nonce: nonce, mac: mac);
     return _algo.decryptString(secretBox, secretKey: key);
+  }
+
+  /// Encrypts [plaintext] bound to [table], [rowId], and [column] via UTF-8 AAD
+  /// (`"$table:$rowId:$column"`) so ciphertext cannot be swapped across rows or columns.
+  static Future<String> encryptField(
+    String table,
+    String rowId,
+    String column,
+    String plaintext, {
+    SecretKey? overrideKey,
+  }) async {
+    final key = await getOrCreateKey(overrideKey: overrideKey);
+    final aad = utf8.encode('$table:$rowId:$column');
+    final secretBox = await _algo.encrypt(
+      utf8.encode(plaintext),
+      secretKey: key,
+      aad: aad,
+    );
+    final combined = Uint8List.fromList([
+      ...secretBox.nonce,
+      ...secretBox.cipherText,
+      ...secretBox.mac.bytes,
+    ]);
+    return base64Encode(combined);
+  }
+
+  /// Decrypts ciphertext produced by [encryptField] using the exact same
+  /// `"$table:$rowId:$column"` AAD.
+  static Future<String> decryptField(
+    String table,
+    String rowId,
+    String column,
+    String encoded, {
+    SecretKey? overrideKey,
+  }) async {
+    final key = await getOrCreateKey(overrideKey: overrideKey);
+    final combined = base64Decode(encoded);
+    if (combined.length < 28) {
+      throw ArgumentError.value(
+        encoded,
+        'encoded',
+        'ciphertext too short: expected >= 28 bytes (nonce+mac), got ${combined.length}',
+      );
+    }
+    final nonce = combined.sublist(0, 12);
+    final mac = Mac(combined.sublist(combined.length - 16));
+    final cipherText = combined.sublist(12, combined.length - 16);
+    final secretBox = SecretBox(cipherText, nonce: nonce, mac: mac);
+    final aad = utf8.encode('$table:$rowId:$column');
+    final clearBytes = await _algo.decrypt(
+      secretBox,
+      secretKey: key,
+      aad: aad,
+    );
+    return utf8.decode(clearBytes);
   }
 
   // ── Logout ─────────────────────────────────────────────────────────────────

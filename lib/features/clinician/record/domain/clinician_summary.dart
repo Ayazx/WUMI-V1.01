@@ -163,6 +163,7 @@ class SummaryResult {
     this.valueUnit,
     this.valueString,
     this.status,
+    this.isProvisional = false,
     this.effectiveTime,
   });
 
@@ -174,7 +175,13 @@ class SummaryResult {
   final String? valueUnit;
   final String? valueString;
   final String? status;
+  final bool isProvisional;
   final DateTime? effectiveTime;
+
+  /// True when the result is preliminary / unreleased and must carry a
+  /// PROVISIONAL indicator (BUG-12 / H-05).
+  bool get isProvisionalResult =>
+      isProvisional || (status != null && status != 'final');
 
   /// A compact value label — `"130 mmHg"` for a quantity, the raw string for a
   /// string result, else null (a report has no value — its title is the label).
@@ -198,6 +205,7 @@ class SummaryResult {
         valueUnit: json['value_unit'] as String?,
         valueString: json['value_string'] as String?,
         status: json['status'] as String?,
+        isProvisional: (json['is_provisional'] as bool?) ?? false,
         effectiveTime: _parseTs(json['effective_time']),
       );
 }

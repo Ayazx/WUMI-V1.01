@@ -161,17 +161,21 @@ class OutboxDatabase extends _$OutboxDatabase {
         as Map<String, dynamic>;
     final patientId = appliedPayload['_patient_id'] as String? ?? '';
     if (patientId.isEmpty) return 0;
+    final appliedBase =
+        (appliedPayload['_base_version'] as num?)?.toInt() ?? 0;
 
     final later = await (select(outboxEntries)
           ..where((e) => e.status.equals('pending')))
         .get();
     var rebased = 0;
     for (final row in later) {
-      if (row.id <= applied.id) continue;
+      if (row.id == applied.id) continue;
       final decoded = jsonDecode(await decryptPayload(row.payload))
           as Map<String, dynamic>;
       // Never rebase another patient's write with this patient's token.
       if (decoded['_patient_id'] != patientId) continue;
+      final rowBase = (decoded['_base_version'] as num?)?.toInt() ?? 0;
+      if (rowBase < appliedBase || rowBase >= baseVersion) continue;
       decoded['_base_version'] = baseVersion;
       final encrypted = await ColumnCipher.encrypt(
         jsonEncode(decoded),

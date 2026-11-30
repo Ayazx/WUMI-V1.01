@@ -81,7 +81,10 @@ class _PatientPhotoManagerState extends ConsumerState<PatientPhotoManager> {
     // Drain the register-staged photo once a grant exists (Plan-02 seam close).
     final pending = widget.autoUploadBytes;
     if (pending != null && widget.canEdit) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _upload(pending));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _upload(pending);
+      });
     }
   }
 
@@ -103,6 +106,7 @@ class _PatientPhotoManagerState extends ConsumerState<PatientPhotoManager> {
         await ImagePicker().pickImage(source: source, maxWidth: 2400);
     if (picked == null) return;
     final Uint8List raw = await picked.readAsBytes();
+    if (!mounted) return;
     await _upload(raw);
   }
 

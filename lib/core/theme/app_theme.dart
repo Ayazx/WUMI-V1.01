@@ -35,7 +35,7 @@ abstract final class AppTheme {
         : AppColorSchemes.light(variant);
     final WumiColors wumiColors = WumiColors.fromVariant(variant, brightness);
     final TextTheme textTheme =
-        isDark ? AppTypography.darkTextTheme : AppTypography.lightTextTheme;
+        AppTypography.textThemeFor(variant, brightness: brightness);
 
     // Scaffold background = the variant's `background` token (not a ColorScheme
     // role) per DESIGN-SYSTEM §2.4.

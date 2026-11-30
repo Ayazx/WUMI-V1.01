@@ -250,11 +250,13 @@ SELECT results_eq(
 --     FROM fix: a global membership matches any facility). Run under RESET ROLE +
 --     claims (see test 3 note on the locked-down authz schema).
 RESET ROLE;
+INSERT INTO authz.super_admin_access (actor_uid, organization_id, reason, ticket_ref, expires_at)
+VALUES ('a0000000-0000-0000-0000-000000000007', 'b0000000-0000-0000-0000-000000000002', 'pgTAP G-41 break-glass grant', 'TEST-11', now() + interval '1 hour');
 SELECT set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-0000-0000-000000000007","role":"authenticated","app_metadata":{"role":"super_admin"}}', true);
 SELECT ok(
   authz.has_permission('users.view', 'b0000000-0000-0000-0000-000000000002'),
-  '(11) super_admin (global NULL-facility membership) passes a facility-scoped has_permission check'
+  '(11) super_admin (global NULL-facility membership + active break-glass) passes a facility-scoped has_permission check'
 );
 
 -- ══════════════════════════════════════════════════════════════════════════════

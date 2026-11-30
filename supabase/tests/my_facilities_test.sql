@@ -26,6 +26,7 @@ INSERT INTO public.facility_memberships (user_id, facility_id, role, valid_from,
 -- Account status is the signup-trigger source of truth; make one caller pending.
 UPDATE authz.user_coarse_roles SET status = 'pending' WHERE user_id = 'ea000000-0000-0000-0000-000000000004';
 
+SELECT set_config('wumi.facility_count', (SELECT count(*)::text FROM public.facilities), true);
 GRANT USAGE ON SCHEMA authz TO authenticated;
 SET LOCAL ROLE authenticated;
 
@@ -69,7 +70,7 @@ SELECT set_config('request.jwt.claims',
   json_build_object('sub','ea000000-0000-0000-0000-000000000003')::text, true);
 SELECT is(
   (SELECT count(*)::int FROM public.api_get_my_facilities()),
-  (SELECT count(*)::int FROM public.facilities),
+  current_setting('wumi.facility_count')::int,
   '(6) a global super_admin gets every facility as an explicit concrete org to choose from');
 SELECT ok(
   not exists (select 1 from public.api_get_my_facilities() where organization_id is null),

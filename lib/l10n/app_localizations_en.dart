@@ -4087,6 +4087,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clinicianRegisterDuplicateProbe => 'Check this record';
 
   @override
+  String get clinicianRegisterPendingSync =>
+      'Pending sync — saved offline, will sync when connected.';
+
+  @override
+  String get clinicianRegisterPendingSyncWithPhoto =>
+      'Pending sync — saved offline, will sync when connected. Photo upload requires a connection and was not queued.';
+
+  @override
   String get clinicianPhotoAdd => 'Add patient photo';
 
   @override

@@ -15,88 +15,65 @@ import 'app_color_tokens.dart';
 ///
 /// Decisions: D-05, D-09, D-24, D-57
 abstract class AppTypography {
+  /// Returns the [TextTheme] bound to the active [variant] and [brightness]
+  /// `textPrimary` token.
+  static TextTheme textThemeFor(
+    ThemeVariant variant, {
+    Brightness brightness = Brightness.light,
+  }) {
+    final color = _textPrimaryFor(variant, brightness == Brightness.dark);
+    return _buildTextTheme(color);
+  }
+
+  static Color _textPrimaryFor(ThemeVariant variant, bool isDark) =>
+      switch (variant) {
+        ThemeVariant.skyClinical => isDark
+            ? AppColorTokens.skyDarkTextPrimary
+            : AppColorTokens.skyTextPrimary,
+        ThemeVariant.tealNavyGold => isDark
+            ? AppColorTokens.tngDarkTextPrimary
+            : AppColorTokens.tngTextPrimary,
+        ThemeVariant.cyanPeach => isDark
+            ? AppColorTokens.cpDarkTextPrimary
+            : AppColorTokens.cpTextPrimary,
+      };
+
   // ── Light Text Theme ────────────────────────────────────────
-  static TextTheme get lightTextTheme => TextTheme(
-        // Display
-        displayLarge:
-            _figtree(57, FontWeight.w700, AppColorTokens.skyTextPrimary),
-        displayMedium:
-            _figtree(45, FontWeight.w700, AppColorTokens.skyTextPrimary),
-        displaySmall:
-            _figtree(36, FontWeight.w600, AppColorTokens.skyTextPrimary),
-
-        // Headline
-        headlineLarge:
-            _figtree(32, FontWeight.w700, AppColorTokens.skyTextPrimary),
-        headlineMedium:
-            _figtree(28, FontWeight.w600, AppColorTokens.skyTextPrimary),
-        headlineSmall:
-            _figtree(24, FontWeight.w600, AppColorTokens.skyTextPrimary),
-
-        // Title
-        titleLarge:
-            _figtree(22, FontWeight.w600, AppColorTokens.skyTextPrimary),
-        titleMedium:
-            _figtree(16, FontWeight.w600, AppColorTokens.skyTextPrimary),
-        titleSmall:
-            _figtree(14, FontWeight.w600, AppColorTokens.skyTextPrimary),
-
-        // Body
-        bodyLarge:
-            _notoSans(16, FontWeight.w400, AppColorTokens.skyTextPrimary),
-        bodyMedium:
-            _notoSans(14, FontWeight.w400, AppColorTokens.skyTextPrimary),
-        bodySmall:
-            _notoSans(12, FontWeight.w400, AppColorTokens.skyTextPrimary),
-
-        // Label
-        labelLarge:
-            _notoSans(14, FontWeight.w500, AppColorTokens.skyTextPrimary),
-        labelMedium:
-            _notoSans(12, FontWeight.w500, AppColorTokens.skyTextPrimary),
-        labelSmall:
-            _notoSans(11, FontWeight.w500, AppColorTokens.skyTextPrimary),
-      );
+  static TextTheme get lightTextTheme =>
+      textThemeFor(ThemeVariant.skyClinical, brightness: Brightness.light);
 
   // ── Dark Text Theme ─────────────────────────────────────────
   /// Dark-mode text uses [AppColorTokens.skyDarkTextPrimary] — high-contrast
   /// body text on the Sky Clinical dark surfaces (replaces the Phase-0 teal
   /// placeholder, which failed body-text contrast; D-57).
-  static TextTheme get darkTextTheme => TextTheme(
-        displayLarge:
-            _figtree(57, FontWeight.w700, AppColorTokens.skyDarkTextPrimary),
-        displayMedium:
-            _figtree(45, FontWeight.w700, AppColorTokens.skyDarkTextPrimary),
-        displaySmall:
-            _figtree(36, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
+  static TextTheme get darkTextTheme =>
+      textThemeFor(ThemeVariant.skyClinical, brightness: Brightness.dark);
 
-        headlineLarge:
-            _figtree(32, FontWeight.w700, AppColorTokens.skyDarkTextPrimary),
-        headlineMedium:
-            _figtree(28, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
-        headlineSmall:
-            _figtree(24, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
+  static TextTheme _buildTextTheme(Color color) => TextTheme(
+        // Display
+        displayLarge: _figtree(57, FontWeight.w700, color),
+        displayMedium: _figtree(45, FontWeight.w700, color),
+        displaySmall: _figtree(36, FontWeight.w600, color),
 
-        titleLarge:
-            _figtree(22, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
-        titleMedium:
-            _figtree(16, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
-        titleSmall:
-            _figtree(14, FontWeight.w600, AppColorTokens.skyDarkTextPrimary),
+        // Headline
+        headlineLarge: _figtree(32, FontWeight.w700, color),
+        headlineMedium: _figtree(28, FontWeight.w600, color),
+        headlineSmall: _figtree(24, FontWeight.w600, color),
 
-        bodyLarge:
-            _notoSans(16, FontWeight.w400, AppColorTokens.skyDarkTextPrimary),
-        bodyMedium:
-            _notoSans(14, FontWeight.w400, AppColorTokens.skyDarkTextPrimary),
-        bodySmall:
-            _notoSans(12, FontWeight.w400, AppColorTokens.skyDarkTextPrimary),
+        // Title
+        titleLarge: _figtree(22, FontWeight.w600, color),
+        titleMedium: _figtree(16, FontWeight.w600, color),
+        titleSmall: _figtree(14, FontWeight.w600, color),
 
-        labelLarge:
-            _notoSans(14, FontWeight.w500, AppColorTokens.skyDarkTextPrimary),
-        labelMedium:
-            _notoSans(12, FontWeight.w500, AppColorTokens.skyDarkTextPrimary),
-        labelSmall:
-            _notoSans(11, FontWeight.w500, AppColorTokens.skyDarkTextPrimary),
+        // Body
+        bodyLarge: _notoSans(16, FontWeight.w400, color),
+        bodyMedium: _notoSans(14, FontWeight.w400, color),
+        bodySmall: _notoSans(12, FontWeight.w400, color),
+
+        // Label
+        labelLarge: _notoSans(14, FontWeight.w500, color),
+        labelMedium: _notoSans(12, FontWeight.w500, color),
+        labelSmall: _notoSans(11, FontWeight.w500, color),
       );
 
   // ── Helpers ─────────────────────────────────────────────────

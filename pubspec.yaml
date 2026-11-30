@@ -197,6 +197,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
 
   # Patrol E2E harness (DF-40 / D2-22/23 / Plan 02-08). PINNED (not `^`) — a
   # Patrol minor bump changes native-side protocol expectations (Android

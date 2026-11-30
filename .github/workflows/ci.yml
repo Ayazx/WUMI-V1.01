@@ -32,7 +32,7 @@ jobs:
         run: flutter analyze
 
       - name: Unit and widget tests
-        run: flutter test --reporter expanded
+        run: flutter test test/ --reporter expanded
 
   schema:
     name: migrations · pgTAP

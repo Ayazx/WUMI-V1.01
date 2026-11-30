@@ -205,13 +205,13 @@ SELECT throws_ok(
   'P0001', 'encounter_not_editable',
   '(15) a save-UPDATE on a FINALIZED encounter raises encounter_not_editable');
 
--- A save-UPDATE on a NON-EXISTENT id → encounter_not_found (Review LOW differentiation).
+-- A save-UPDATE on a NON-EXISTENT id -> not_authorized (DB-11).
 SELECT throws_ok(
   $$SELECT public.api_save_encounter('b6000000-0000-0000-0000-000000000001',
       'f6000000-0000-0000-0000-000000000001','AMB','x','y','z',
       '00000000-0000-0000-0000-0000000000ff', NULL, NULL)$$,
-  'P0001', 'encounter_not_found',
-  '(16) a save-UPDATE on a non-existent encounter id raises encounter_not_found');
+  'P0001', 'not_authorized',
+  '(16) a save-UPDATE on a non-existent encounter id raises not_authorized');
 
 -- Child-write immutability (consensus HIGH #1): a dx / an observation on the finalized encounter.
 SELECT throws_ok(

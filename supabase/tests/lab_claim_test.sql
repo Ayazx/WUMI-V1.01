@@ -93,8 +93,14 @@ SELECT is(
 -- 2. C1 grep guard — the body gates on accepted_by_org and NEVER calls lab_sees_service_request
 --    (whose unclaimed branch would decrypt the reason pre-accept, violating D5-32).
 SELECT ok(
-  pg_get_functiondef('public.api_get_lab_order_detail(uuid)'::regprocedure) ILIKE '%accepted_by_org%'
-  AND pg_get_functiondef('public.api_get_lab_order_detail(uuid)'::regprocedure) NOT ILIKE '%lab_sees_service_request%',
+  (SELECT prosrc FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace
+      AND proname IN ('api_get_lab_order_detail', 'api_get_lab_order_detail_unbudgeted')
+    ORDER BY proname DESC LIMIT 1) ILIKE '%accepted_by_org%'
+  AND (SELECT prosrc FROM pg_proc
+        WHERE pronamespace = 'public'::regnamespace
+          AND proname IN ('api_get_lab_order_detail', 'api_get_lab_order_detail_unbudgeted')
+        ORDER BY proname DESC LIMIT 1) NOT ILIKE '%lab_sees_service_request%',
   '(2) api_get_lab_order_detail gates the decrypt on accepted_by_org, NOT lab_sees_service_request (C1/D5-32)');
 
 SET LOCAL ROLE authenticated;

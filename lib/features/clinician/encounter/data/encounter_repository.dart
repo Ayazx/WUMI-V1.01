@@ -12,6 +12,7 @@ enum EncounterErrorKind {
   notEditable,
   notFound,
   permissionDenied,
+  conflict,
   generic,
 }
 
@@ -66,6 +67,7 @@ class EncounterRepository {
     String? encounterId,
     String? partOfEncounterId,
     String? episodeOfCareId,
+    String? expectedUpdatedAt,
   }) async {
     return _guard(() async {
       final id = await _supabase.rpc('api_save_encounter', params: {
@@ -78,9 +80,25 @@ class EncounterRepository {
         'p_encounter_id': encounterId,
         'p_part_of_encounter_id': partOfEncounterId,
         'p_episode_of_care_id': episodeOfCareId,
+        if (expectedUpdatedAt != null)
+          'p_expected_updated_at': expectedUpdatedAt,
       });
       return id as String;
     });
+  }
+
+  /// Reads the current server `updated_at` for G-65 optimistic locking.
+  Future<String?> fetchEncounterUpdatedAt(String encounterId) async {
+    try {
+      final row = await _supabase
+          .from('encounters')
+          .select('updated_at')
+          .eq('id', encounterId)
+          .maybeSingle();
+      return row?['updated_at'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Adds one diagnosis to an in-progress encounter (a coded ICD-10 pick, or the
@@ -202,6 +220,9 @@ class EncounterRepository {
     }
     if (message.contains('not_authorized')) {
       return EncounterErrorKind.permissionDenied;
+    }
+    if (message.contains('encounter_conflict')) {
+      return EncounterErrorKind.conflict;
     }
     return EncounterErrorKind.generic;
   }

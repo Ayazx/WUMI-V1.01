@@ -89,19 +89,19 @@ SELECT is(
   (SELECT interpretation FROM public.observations WHERE id = current_setting('wumi.obs')::uuid),
   'N', '(12) re-upsert within the one-sided bound (100 <= 150) -> N');
 
--- 13. A unit-mismatch upsert still short-circuits to NULL.
+-- 13. A unit-mismatch upsert is rejected with unit_mismatch (H-04).
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"3a000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-SELECT public.api_upsert_result_observation(
-  '30000000-0000-0000-0000-000000000001', '3e000000-0000-0000-0000-000000000001',
-  'http://loinc.org', '2571-8', 'Triglyceride',
-  'quantity', 200, NULL, NULL, NULL, NULL, NULL, NULL,
-  'mg/dL', NULL, 150, 'mmol/L', false, NULL, NULL);
+SELECT throws_ok(
+  $$SELECT public.api_upsert_result_observation(
+    '30000000-0000-0000-0000-000000000001', '3e000000-0000-0000-0000-000000000001',
+    'http://loinc.org', '2571-8', 'Triglyceride',
+    'quantity', 200, NULL, NULL, NULL, NULL, NULL, NULL,
+    'mg/dL', NULL, 150, 'mmol/L', false, NULL, NULL)$$,
+  'P0001', 'unit_mismatch',
+  '(13) unit mismatch (mg/dL value vs mmol/L range) rejected with unit_mismatch');
 RESET ROLE;
-SELECT is(
-  (SELECT interpretation FROM public.observations WHERE id = current_setting('wumi.obs')::uuid),
-  NULL, '(13) unit mismatch (mg/dL value vs mmol/L range) still short-circuits -> NULL');
 
 SELECT * FROM finish();
 

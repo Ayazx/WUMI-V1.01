@@ -148,6 +148,7 @@ class EncounterDraft {
     this.vitals = const [],
     this.lifecycle = EncounterLifecycle.draft,
     this.lastSavedAt,
+    this.updatedAt,
   });
 
   /// The server encounter id — null until the first save creates the row.
@@ -172,6 +173,9 @@ class EncounterDraft {
   /// line). Null before the first save.
   final DateTime? lastSavedAt;
 
+  /// Server `encounters.updated_at` ISO timestamp for G-65 optimistic locking.
+  final String? updatedAt;
+
   bool get isReadOnly => lifecycle != EncounterLifecycle.draft;
 
   EncounterDraft copyWith({
@@ -185,6 +189,7 @@ class EncounterDraft {
     List<VitalEntry>? vitals,
     EncounterLifecycle? lifecycle,
     DateTime? lastSavedAt,
+    String? updatedAt,
   }) =>
       EncounterDraft(
         encounterId: encounterId ?? this.encounterId,
@@ -199,6 +204,7 @@ class EncounterDraft {
         vitals: vitals ?? this.vitals,
         lifecycle: lifecycle ?? this.lifecycle,
         lastSavedAt: lastSavedAt ?? this.lastSavedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -214,6 +220,7 @@ class EncounterDraft {
         'vitals': vitals.map((v) => v.toJson()).toList(),
         'lifecycle': lifecycle.name,
         'last_saved_at': lastSavedAt?.toIso8601String(),
+        'updated_at': updatedAt,
       };
 
   factory EncounterDraft.fromJson(Map<String, dynamic> json) => EncounterDraft(
@@ -241,5 +248,6 @@ class EncounterDraft {
         lastSavedAt: json['last_saved_at'] == null
             ? null
             : DateTime.tryParse(json['last_saved_at'] as String),
+        updatedAt: json['updated_at'] as String?,
       );
 }

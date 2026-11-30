@@ -7,7 +7,10 @@ import 'package:drift/drift.dart';
 /// idempotent, single-step writes are eligible. A clinical or claim write (a
 /// multi-step, non-idempotent, or high-stakes operation) must NEVER be queued
 /// offline — the enqueue API REJECTS (throws) any call that does not pass one
-/// of these three values (see `OutboxDatabase.enqueue`).
+/// of the listed eligible values (see `OutboxDatabase.enqueue`).
+/// `patientRegister` is admitted ONLY because `api_register_patient` is
+/// server-authoritative + request-idempotent (p_request_id) + no auto-merge (P-12);
+/// clinical/claim writes remain non-eligible.
 ///
 /// - [identityEdit]: a patient profile/identity edit (Plan 05,
 ///   `api_save_patient_identity`).
@@ -25,7 +28,13 @@ enum OutboxEligibleOp {
   identityEdit,
   consentGrant,
   consentRevoke,
-  medicalInfoEdit;
+  medicalInfoEdit,
+
+  /// [patientRegister]: a new-patient registration via `api_register_patient`
+  /// (P-12). Safe + request-idempotent (server p_request_id); server-authoritative
+  /// identity; P-09 warning-only; no auto-merge. The client-stable idempotencyKey
+  /// is sent as p_request_id. Pending != confirmed; never silently synced.
+  patientRegister;
 
   /// The string persisted in [OutboxEntries.eligibleOp]. Stable across app
   /// versions (do NOT rename without a migration — this is stored data).
@@ -34,6 +43,7 @@ enum OutboxEligibleOp {
         OutboxEligibleOp.consentGrant => 'consent_grant',
         OutboxEligibleOp.consentRevoke => 'consent_revoke',
         OutboxEligibleOp.medicalInfoEdit => 'medical_info_edit',
+        OutboxEligibleOp.patientRegister => 'patient_register',
       };
 
   /// Parses a persisted [wireValue] back to the enum. Returns `null` for an

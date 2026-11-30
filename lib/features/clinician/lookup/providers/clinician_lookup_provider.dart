@@ -1,8 +1,12 @@
+import 'dart:math';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/auth/supabase_provider.dart';
 import '../data/clinician_lookup_repository.dart';
 import '../domain/patient_lookup_result.dart';
+
+import '../../../../core/outbox/outbox_provider.dart';
 
 part 'clinician_lookup_provider.g.dart';
 
@@ -133,7 +137,7 @@ class ClinicianLookupNotifier extends _$ClinicianLookupNotifier {
 /// created), `alreadyActive` (a duplicate CLAIMED CNIC → open existing, never
 /// re-claim), `duplicateUnclaimed` (a duplicate UNCLAIMED CNIC → open existing),
 /// or `error`.
-enum RegisterOutcome { idle, submitting, success, alreadyActive, duplicateUnclaimed, error }
+enum RegisterOutcome { idle, submitting, success, alreadyActive, duplicateUnclaimed, error, pendingSync }
 
 /// The immutable state of the register-new-patient surface (UI-SPEC §3).
 class ClinicianRegisterState {
@@ -155,10 +159,12 @@ class ClinicianRegisterState {
 /// Drives the register-new-patient surface (UI-SPEC §3, ENC-01/D4-07): submits the
 /// minimal capture through the explicit provider-registration RPC and routes the
 /// outcome — a duplicate CLAIMED CNIC to `alreadyActive` (open existing), a
-/// duplicate UNCLAIMED CNIC to `duplicateUnclaimed` (open existing). Online-only
-/// (D4-32) — NO outbox branch.
+/// duplicate UNCLAIMED CNIC to `duplicateUnclaimed` (open existing). P-12 offline:
+/// on connectivity failure, durable encrypted `patientRegister` enqueue + `pendingSync`; never confirmed until server.
 @riverpod
 class ClinicianRegisterNotifier extends _$ClinicianRegisterNotifier {
+  String? _draftRequestId;
+
   @override
   ClinicianRegisterState build() => const ClinicianRegisterState();
 
@@ -174,6 +180,7 @@ class ClinicianRegisterNotifier extends _$ClinicianRegisterNotifier {
     String? cnicMatchesExistingRecordMessage,
   }) async {
     state = const ClinicianRegisterState(outcome: RegisterOutcome.submitting);
+    final requestId = _draftRequestId ??= _uuidV4(); // stable client key across retries
     try {
       final r = await ref.read(clinicianLookupRepositoryProvider).registerPatient(
             cnic: cnic,
@@ -185,8 +192,10 @@ class ClinicianRegisterNotifier extends _$ClinicianRegisterNotifier {
             email: email,
             errorMessage: errorMessage,
             cnicMatchesExistingRecordMessage: cnicMatchesExistingRecordMessage,
+            requestId: requestId, // P-12 request idempotency; same key on retry
           );
       if (!ref.mounted) return;
+      _draftRequestId = null;
       state = ClinicianRegisterState(
         outcome: r.status == RegisterStatus.alreadyActive
             ? RegisterOutcome.alreadyActive
@@ -195,12 +204,37 @@ class ClinicianRegisterNotifier extends _$ClinicianRegisterNotifier {
       );
     } on ClinicianLookupException catch (e) {
       if (!ref.mounted) return;
-      state = e.isCnicMatchesExistingRecord
-          ? const ClinicianRegisterState(outcome: RegisterOutcome.duplicateUnclaimed)
-          : ClinicianRegisterState(
-              outcome: RegisterOutcome.error, errorMessage: e.message);
+      if (e.isCnicMatchesExistingRecord) {
+        _draftRequestId = null;
+        state = const ClinicianRegisterState(outcome: RegisterOutcome.duplicateUnclaimed); // server-authoritative; no merge
+      } else if (e.isOffline) {
+        // P-12 offline: durable encrypted enqueue with ORIGINAL key; Pending sync, NOT confirmed.
+        await ref.read(clinicianLookupRepositoryProvider).registerPatientOffline(
+              ref.read(outboxDatabaseProvider),
+              cnic: cnic, givenName: givenName, familyName: familyName, birthDate: birthDate,
+              gender: gender, phone: phone, email: email, requestId: requestId,
+            );
+        if (!ref.mounted) return;
+        _draftRequestId = null;
+        state = const ClinicianRegisterState(outcome: RegisterOutcome.pendingSync);
+      } else {
+        // not_authorized / not_authenticated / invalid_cnic / idempotency_conflict / server error: accurate, no silent loss.
+        state = ClinicianRegisterState(outcome: RegisterOutcome.error, errorMessage: e.message);
+      }
     }
   }
 
-  void reset() => state = const ClinicianRegisterState();
+  void reset() {
+    _draftRequestId = null;
+    state = const ClinicianRegisterState();
+  }
+
+  static String _uuidV4() {
+    final rnd = Random.secure();
+    final b = List<int>.generate(16, (_) => rnd.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    String hex(int i) => b[i].toRadixString(16).padLeft(2, '0');
+    return '${hex(0)}${hex(1)}${hex(2)}${hex(3)}-${hex(4)}${hex(5)}-${hex(6)}${hex(7)}-${hex(8)}${hex(9)}-${hex(10)}${hex(11)}${hex(12)}${hex(13)}${hex(14)}${hex(15)}';
+  }
 }

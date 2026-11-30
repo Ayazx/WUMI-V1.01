@@ -104,37 +104,17 @@ class ProfileRepository {
     required String name,
     required String phone,
     required String errorMessage,
+    int? baseVersion,
   }) async {
     try {
       final uid = _supabase.auth.currentUser?.id;
       if (uid == null) throw ProfileException(errorMessage);
 
-      // Read-modify-write the jsonb so we never clobber other fhir_extensions
-      // keys (the self-SELECT + self-UPDATE both run under the caller's RLS).
-      final row = await _supabase
-          .from('patients')
-          .select('id, fhir_extensions')
-          .maybeSingle();
-      if (row == null) throw ProfileException(errorMessage);
-
-      final ext = <String, dynamic>{
-        ...?(row['fhir_extensions'] as Map<String, dynamic>?),
-      };
-      final trimmedName = name.trim();
-      final trimmedPhone = phone.trim();
-      if (trimmedName.isEmpty && trimmedPhone.isEmpty) {
-        ext.remove(kEmergencyContactKey);
-      } else {
-        ext[kEmergencyContactKey] = {
-          'name': trimmedName,
-          'phone': trimmedPhone,
-        };
-      }
-
-      await _supabase
-          .from('patients')
-          .update({'fhir_extensions': ext.isEmpty ? null : ext}).eq(
-              'id', row['id'] as Object);
+      await _supabase.rpc('api_update_emergency_contact', params: {
+        'p_name': name.trim(),
+        'p_phone': phone.trim(),
+        if (baseVersion != null) 'p_base_version': baseVersion,
+      });
     } on ProfileException {
       rethrow;
     } on PostgrestException {
@@ -148,13 +128,12 @@ class ProfileRepository {
   }
 
   /// The wire payload the offline outbox replays for an emergency-contact edit
-  /// (so the queued path builds the same `patients` UPDATE the online path does
-  /// without duplicating the shape). Kept static so the notifier can enqueue it.
+  /// via `api_update_emergency_contact`.
   static Map<String, dynamic> emergencyContactPayload({
     required String name,
     required String phone,
   }) =>
-      {'name': name.trim(), 'phone': phone.trim()};
+      {'p_name': name.trim(), 'p_phone': phone.trim()};
 
   /// OTP-verified edit (D3-13) — STEP 1: request the email change. GoTrue sends a
   /// confirmation code to the NEW address (and, when "Secure email change" is on,

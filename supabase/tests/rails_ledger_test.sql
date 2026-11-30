@@ -24,7 +24,7 @@ SELECT public.api_add_invoice_line(current_setting('test.inv')::uuid, 1,
 SELECT public.api_issue_invoice(current_setting('test.inv')::uuid);
 
 SELECT is(
-  (public.api_record_payment(current_setting('test.inv')::uuid, 800, 'cash') ->> 'rail_fee')::numeric,
+  (public.api_record_payment(current_setting('test.inv')::uuid, 800, 'cash', NULL, '22222222-2222-4222-8222-222222222201') ->> 'rail_fee')::numeric,
   20.00::numeric,
   '(3) a PKR 800 collection accrues a PKR 20 take (2.5%)'
 );
@@ -46,12 +46,11 @@ SELECT ok(
   '(5) the ledger reports the 2.5% rate and totals at least this take'
 );
 
--- Append-only: no UPDATE policy exists, so an authenticated caller cannot rewrite it.
-UPDATE public.rails_entries SET fee_amount = 0 WHERE true;
-
-SELECT is(
-  (SELECT count(*)::int FROM public.rails_entries WHERE fee_amount = 0),
-  0,
+-- Append-only: authenticated caller has no UPDATE privilege on rails_entries.
+SELECT throws_ok(
+  $$ UPDATE public.rails_entries SET fee_amount = 0 WHERE true $$,
+  '42501',
+  NULL,
   '(6) an authenticated caller cannot rewrite a ledger row'
 );
 

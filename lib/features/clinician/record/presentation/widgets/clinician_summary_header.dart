@@ -327,6 +327,9 @@ class _ResultsSection extends StatelessWidget {
     final colors = context.wumiColors;
     final dimens = context.wumiDimens;
 
+    final visibleResults =
+        results.where((r) => r.status != 'entered-in-error').toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -335,8 +338,8 @@ class _ResultsSection extends StatelessWidget {
           title: l10n.clinicianSummarySectionResults,
         ),
         SizedBox(height: dimens.sm),
-        if (results.isEmpty && !restricted) _EmptyNote(),
-        for (final r in results)
+        if (visibleResults.isEmpty && !restricted) _EmptyNote(),
+        for (final r in visibleResults)
           Padding(
             padding: EdgeInsetsDirectional.only(bottom: dimens.xs),
             child: Row(
@@ -346,9 +349,23 @@ class _ResultsSection extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 3,
-                  child: Text(
-                    r.codeDisplay ?? l10n.clinicianSummaryUnspecifiedFact,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.codeDisplay ?? l10n.clinicianSummaryUnspecifiedFact,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (r.isProvisionalResult) ...[
+                        SizedBox(height: dimens.xs / 2),
+                        StatusPill(
+                          icon: Symbols.schedule,
+                          label: 'PROVISIONAL',
+                          fg: colors.pending,
+                          lightTint: colors.pendingBg,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 if (r.valueLabel != null) ...[

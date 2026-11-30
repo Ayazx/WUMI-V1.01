@@ -50,7 +50,7 @@ class _AdminUserDetailScreenState extends ConsumerState<AdminUserDetailScreen> {
   }
 
   Future<void> _ensureStepUp() async {
-    if (_gateChecked) return;
+    if (!mounted || _gateChecked) return;
     final l10n = AppLocalizations.of(context)!;
 
     // If a recent step-up is still fresh (~5 min, D-39), skip the prompt.

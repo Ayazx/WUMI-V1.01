@@ -245,17 +245,20 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"e0000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-SELECT lives_ok(
+SELECT throws_ok(
   $$INSERT INTO public.observations (patient_id, organization_id, status, code_system, code_code, value_type, value_quantity)
     VALUES ('e1000000-0000-0000-0000-000000000001', 'ea000000-0000-0000-0000-000000000001', 'final',
             'http://loinc.org', '29463-7', 'quantity', 70)$$,
-  '(44) REC-03 doctorFacilityA (observation.write + active-encounter has_patient_access) CAN insert an Observation'
+  '42501',
+  NULL,
+  '(44) R-02: direct client INSERT on observations is denied (42501, RPC-only writes)'
 );
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (f) M4 — Observation.value_codeable is FK-validated: a bad/typo'd coded value is REJECTED.
 -- ══════════════════════════════════════════════════════════════════════════════
 
+RESET ROLE;
 SELECT throws_ok(
   $$INSERT INTO public.observations (patient_id, organization_id, status, code_system, code_code,
       value_type, value_codeable_system, value_codeable_code)

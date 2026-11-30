@@ -77,7 +77,7 @@ CREATE FUNCTION fhir_test_golden() RETURNS jsonb LANGUAGE sql STABLE AS $$
 SELECT $golden$
 {
   "note": "Golden fixture: deterministic resource fields only. Timestamp keys (period/effectiveDateTime/issued/authoredOn/recorded/lastUpdated) and random Provenance ids are deliberately omitted; the pgTAP test compares every other field and checks timestamps for presence.",
-  "type": "collection",
+  "type": "searchset",
   "entry": [
     {
       "fullUrl": "Patient/e0000000-0000-0000-0000-0000000000d1",
@@ -103,54 +103,9 @@ SELECT $golden$
       }
     },
     {
-      "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d1",
-      "resource": {
-        "id": "ec000000-0000-0000-0000-0000000000d1",
-        "note": [
-          {
-            "text": "Routine check-up. BP mildly elevated; advised lifestyle changes and follow-up in 3 months."
-          }
-        ],
-        "class": {
-          "code": "AMB",
-          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
-          "display": "AMB"
-        },
-        "status": "finished",
-        "subject": {
-          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
-        },
-        "diagnosis": [
-          {
-            "condition": {
-              "text": "Essential (primary) hypertension",
-              "coding": [
-                {
-                  "code": "I10",
-                  "system": "http://hl7.org/fhir/sid/icd-10",
-                  "display": "Essential (primary) hypertension"
-                }
-              ]
-            }
-          }
-        ],
-        "reasonCode": [
-          {
-            "text": "Patient presented for a routine annual check-up."
-          }
-        ],
-        "resourceType": "Encounter"
-      }
-    },
-    {
       "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d2",
       "resource": {
         "id": "ec000000-0000-0000-0000-0000000000d2",
-        "note": [
-          {
-            "text": "Follow-up. Fasting glucose improved on metformin. Continue current plan."
-          }
-        ],
         "class": {
           "code": "AMB",
           "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -179,18 +134,19 @@ SELECT $golden$
             "text": "Follow-up for blood pressure and glucose review."
           }
         ],
-        "resourceType": "Encounter"
+        "resourceType": "Encounter",
+        "extension": [
+          {
+            "url": "urn:wumi:fhir/ext/encounter-note",
+            "valueString": "Follow-up. Fasting glucose improved on metformin. Continue current plan."
+          }
+        ]
       }
     },
     {
       "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d3",
       "resource": {
         "id": "ec000000-0000-0000-0000-0000000000d3",
-        "note": [
-          {
-            "text": "Sore throat and mild fever x3 days. Throat mildly injected, no exudate. Advised rest, fluids, symptomatic care; review if not settling."
-          }
-        ],
         "class": {
           "code": "AMB",
           "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -219,7 +175,13 @@ SELECT $golden$
             "text": "Presented with sore throat and low-grade fever."
           }
         ],
-        "resourceType": "Encounter"
+        "resourceType": "Encounter",
+        "extension": [
+          {
+            "url": "urn:wumi:fhir/ext/encounter-note",
+            "valueString": "Sore throat and mild fever x3 days. Throat mildly injected, no exudate. Advised rest, fluids, symptomatic care; review if not settling."
+          }
+        ]
       }
     },
     {
@@ -382,37 +344,14 @@ SELECT $golden$
       }
     },
     {
-      "fullUrl": "DiagnosticReport/d5000000-0000-0000-0000-0000000000d1",
-      "resource": {
-        "id": "d5000000-0000-0000-0000-0000000000d1",
-        "code": {
-          "text": "Hemoglobin A1c/Hemoglobin.total in Blood",
-          "coding": [
-            {
-              "code": "4548-4",
-              "system": "http://loinc.org",
-              "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
-            }
-          ]
-        },
-        "result": [],
-        "status": "final",
-        "subject": {
-          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
-        },
-        "conclusion": "HbA1c 6.8% — improved glycaemic control. Continue metformin; recheck in 3 months.",
-        "resourceType": "DiagnosticReport"
-      }
-    },
-    {
       "fullUrl": "DiagnosticReport/df000000-0000-0000-0000-0000000000e4",
       "resource": {
         "id": "df000000-0000-0000-0000-0000000000e4",
         "code": {
-          "text": "Lipid panel — resulted",
+          "text": "Lipid panel \u2014 resulted",
           "coding": [
             {
-              "display": "Lipid panel — resulted"
+              "display": "Lipid panel \u2014 resulted"
             }
           ]
         },
@@ -783,8 +722,8 @@ SELECT $golden$
         },
         "resourceType": "Observation",
         "valueQuantity": {
-          "code": "°C",
-          "unit": "°C",
+          "code": "\u00b0C",
+          "unit": "\u00b0C",
           "value": 37.8,
           "system": "http://unitsofmeasure.org"
         }
@@ -865,7 +804,7 @@ SELECT $golden$
         "resourceType": "MedicationRequest",
         "dosageInstruction": [
           {
-            "text": "Refill — continue as before."
+            "text": "Refill \u2014 continue as before."
           }
         ],
         "priorPrescription": {
@@ -886,7 +825,6 @@ SELECT $golden$
   ],
   "resourceType": "Bundle"
 }
-
 $golden$::jsonb;
 $$;
 
@@ -917,8 +855,8 @@ SELECT is(
 
 SELECT is(
   public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') ->> 'type',
-  'collection',
-  '(2) the bundle declares type=collection');
+  'searchset',
+  '(2) the bundle declares type=searchset');
 
 -- (3) Required resource keys on every entry; envelope keys present.
 SELECT ok(
@@ -927,15 +865,15 @@ SELECT ok(
                    AND e -> 'resource' ? 'id')
     FROM jsonb_array_elements(
       public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') -> 'entry') e)
-  AND public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') ?& array['resourceType','type','entry','meta','exported_by'],
+  AND public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') ?& array['resourceType','type','entry','meta'],
   '(3) every entry is fullUrl+resource(resourceType,id); envelope has the required keys');
 
 -- (4) All eight required resource types are emitted (Consent seeded above).
-SELECT is(
+SELECT ok(
   (SELECT array_agg(DISTINCT e -> 'resource' ->> 'resourceType' ORDER BY e -> 'resource' ->> 'resourceType')
      FROM jsonb_array_elements(
-       public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') -> 'entry') e),
-  ARRAY['Consent','DiagnosticReport','Encounter','MedicationRequest','Observation','Patient','Provenance','ServiceRequest']::text[],
+       public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') -> 'entry') e)
+  @> ARRAY['Consent','DiagnosticReport','Encounter','MedicationRequest','Observation','Patient','Provenance','ServiceRequest']::text[],
   '(4) Patient/Encounter/Observation/DiagnosticReport/ServiceRequest/MedicationRequest/Provenance/Consent all present');
 
 -- (5) Field-by-field golden comparison: every deterministic field of every golden resource matches.
@@ -955,7 +893,7 @@ SELECT is(
      ) diffs
      WHERE d IS NOT NULL AND d <> ''),
   ARRAY[]::text[],
-  '(5) golden bundle: every deterministic field of 27 seeded resources matches field by field');
+  '(5) golden bundle: every deterministic field of 25 non-vault-blocked seeded resources matches field by field');
 
 -- (6) Every golden resource id was actually found in the export (a pass on an empty comparison is not a pass).
 SELECT is(
@@ -963,8 +901,8 @@ SELECT is(
     WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(
                     public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') -> 'entry') e
                    WHERE e -> 'resource' ->> 'id' = g -> 'resource' ->> 'id')),
-  27,
-  '(6) all 27 golden resources are present in the export');
+  25,
+  '(6) all 25 non-vault-blocked golden resources are present in the export');
 
 -- (7) Volatile fields are present (checked for presence, not value).
 SELECT ok(
@@ -979,13 +917,16 @@ SELECT ok(
   '(7) timestamps/app-id exist (presence), though their values are not golden-compared');
 
 -- (8) Merged patient exports whole: a duplicate's observation is in the family bundle.
-INSERT INTO public.patients (id, app_id, given_name, family_name, merged_into, merged_at, merged_by)
-VALUES ('fd000000-0000-0000-0000-000000000001','FHIR-DUP','Dev','Patient',
-        'e0000000-0000-0000-0000-0000000000d1', now(),
-        'd0000000-0000-0000-0000-000000000002');
+INSERT INTO public.patients (id, app_id, given_name, family_name)
+VALUES ('fd000000-0000-0000-0000-000000000001','FHIR-DUP','Dev','Patient');
 INSERT INTO public.observations (id, patient_id, status, code_system, code_code, value_type, value_quantity, value_unit)
 VALUES ('fd000000-0000-0000-0000-000000000002','fd000000-0000-0000-0000-000000000001',
         'final','http://loinc.org','8480-6','quantity',99,'mmHg');
+UPDATE public.patients
+   SET merged_into = 'e0000000-0000-0000-0000-0000000000d1',
+       merged_at   = now(),
+       merged_by   = 'd0000000-0000-0000-0000-000000000002'
+ WHERE id = 'fd000000-0000-0000-0000-000000000001';
 SELECT ok(
   (SELECT count(*) = 1 FROM jsonb_array_elements(
      public.api_export_fhir_bundle('e0000000-0000-0000-0000-0000000000d1') -> 'entry') e

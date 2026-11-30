@@ -61,22 +61,27 @@ SELECT throws_ok(
 
 -- (7) a super_admin's reach is the standing global membership, which the gate checks directly.
 
+INSERT INTO authz.super_admin_access (actor_uid, organization_id, reason, ticket_ref, expires_at)
+VALUES ('eb000000-0000-0000-0000-000000000003', 'ec000000-0000-0000-0000-000000000001', 'pgTAP G-41 break-glass grant', 'TEST-07', now() + interval '1 hour');
+
 SELECT set_config('request.jwt.claims',
-  json_build_object('sub','eb000000-0000-0000-0000-000000000003')::text, true);
+  json_build_object('sub','eb000000-0000-0000-0000-000000000003','aal','aal2')::text, true);
 SELECT is(
   public.api_set_facility_freeze('ec000000-0000-0000-0000-000000000001', true,
                                  'platform-level containment') ->> 'frozen',
   'true',
-  '(7) ALLOW: a super_admin freezes any facility');
+  '(7) ALLOW: a super_admin with break-glass freezes any facility');
 
--- ── (8) Unfreeze restores writes ─────────────────────────────────────────────────────────────────
-SELECT set_config('request.jwt.claims',
-  json_build_object('sub','eb000000-0000-0000-0000-000000000001')::text, true);
+-- ── (8) Unfreeze restores writes (G-52: super_admin freeze requires super_admin + aal2 + approval) ──
+INSERT INTO authz.pending_approvals (action, organization_id, requested_by, approved_by, approved_at, status)
+VALUES ('unfreeze_facility', 'ec000000-0000-0000-0000-000000000001',
+        'eb000000-0000-0000-0000-000000000001', 'eb000000-0000-0000-0000-000000000003', now(), 'approved');
+
 SELECT is(
   public.api_set_facility_freeze('ec000000-0000-0000-0000-000000000001', false,
                                  'resolved: duplicate confirmed as two people') ->> 'frozen',
   'false',
-  '(8) ALLOW: the same gate unfreezes');
+  '(8) ALLOW: super_admin with aal2 + two-person approval unfreezes');
 
 SELECT lives_ok(
   $$INSERT INTO public.patients (app_id, card_token, given_name, family_name, gender, birth_date,
