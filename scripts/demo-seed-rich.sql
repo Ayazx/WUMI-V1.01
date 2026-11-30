@@ -1,0 +1,643 @@
+-- ════════════════════════════════════════════════════════════════════════════
+-- WUMI HEALTH — Rich 14-Day Hospital Demo Seeder (LOCAL DEMO ONLY)
+-- ════════════════════════════════════════════════════════════════════════════
+-- Populates 14 days of realistic Pakistani clinical, billing/rails, lab,
+-- pharmacy, governance, and platform-onboarding data for Wumi Dev Clinic
+-- (00000000-0000-0000-0000-0000000000c1).
+--
+-- Rules:
+--   • Strictly idempotent (deterministic UUIDs in de000000-0000-4000-8000-...
+--     namespace + ON CONFLICT DO NOTHING). Safe to re-run multiple times.
+--   • Never modifies supabase/seed.sql or any migration; pgTAP tests stay
+--     100% green on a plain `scripts/demo-reset.sh`.
+--   • Anchored to Asia/Karachi facility wall-clock date so all 14 days
+--     (v_today - 13 .. v_today) align with api_get_facility_dashboard_metrics.
+-- ════════════════════════════════════════════════════════════════════════════
+
+BEGIN;
+
+DO $$
+DECLARE
+  -- Seeded facility & user UUIDs (from supabase/seed.sql)
+  v_clinic_id     CONSTANT uuid := '00000000-0000-0000-0000-0000000000c1'; -- Wumi Dev Clinic
+  v_lab_id        CONSTANT uuid := '00000000-0000-0000-0000-0000000000fa'; -- Wumi Dev Diagnostic Lab
+  v_pharmacy_id   CONSTANT uuid := '00000000-0000-0000-0000-0000000000fb'; -- Wumi Dev Pharmacy
+
+  v_patient_uid   CONSTANT uuid := 'd0000000-0000-0000-0000-000000000001'; -- patient@wumihealth.dev
+  v_doctor_uid    CONSTANT uuid := 'd0000000-0000-0000-0000-000000000002'; -- doctor@wumihealth.dev
+  v_nurse_uid     CONSTANT uuid := 'd0000000-0000-0000-0000-000000000003'; -- nurse@wumihealth.dev
+  v_lab_tech_uid  CONSTANT uuid := 'd0000000-0000-0000-0000-000000000004'; -- lab.tech@wumihealth.dev
+  v_pharm_uid     CONSTANT uuid := 'd0000000-0000-0000-0000-000000000006'; -- pharmacist@wumihealth.dev
+  v_admin_uid     CONSTANT uuid := 'd0000000-0000-0000-0000-000000000007'; -- clinic.admin@wumihealth.dev
+
+  v_primary_pat   CONSTANT uuid := 'e0000000-0000-0000-0000-0000000000d1'; -- Dev Patient
+
+  -- Seeded billing service_catalog IDs (from supabase/seed.sql)
+  v_svc_consult   CONSTANT uuid := 'c1000000-0000-0000-0000-000000000001'; -- Outpatient consultation (1500)
+  v_svc_cbc       CONSTANT uuid := 'c1000000-0000-0000-0000-000000000002'; -- Complete blood count (800)
+  v_svc_hba1c     CONSTANT uuid := 'c1000000-0000-0000-0000-000000000003'; -- HbA1c (1200)
+  v_svc_metf      CONSTANT uuid := 'c1000000-0000-0000-0000-000000000004'; -- Metformin 500mg (350)
+  v_svc_ecg       CONSTANT uuid := 'c1000000-0000-0000-0000-000000000005'; -- Electrocardiogram (1000)
+
+  v_tz            CONSTANT text := 'Asia/Karachi';
+  v_today         date;
+  v_doc_prac_id   uuid;
+
+  -- Patient pool (primary Dev Patient + 8 realistic Pakistani demo patients)
+  v_patients      uuid[] := ARRAY[
+    'e0000000-0000-0000-0000-0000000000d1'::uuid,
+    'de000000-0000-4000-8000-000000000101'::uuid,
+    'de000000-0000-4000-8000-000000000102'::uuid,
+    'de000000-0000-4000-8000-000000000103'::uuid,
+    'de000000-0000-4000-8000-000000000104'::uuid,
+    'de000000-0000-4000-8000-000000000105'::uuid,
+    'de000000-0000-4000-8000-000000000106'::uuid,
+    'de000000-0000-4000-8000-000000000107'::uuid,
+    'de000000-0000-4000-8000-000000000108'::uuid
+  ];
+
+  -- 14-day organic appointment & encounter counts (index 1 = today-13 .. index 14 = today)
+  v_day_appts     int[] := ARRAY[2, 3, 2, 4, 3, 1, 4, 3, 5, 3, 2, 4, 2, 4];
+  v_day_encs      int[] := ARRAY[2, 3, 2, 4, 3, 1, 3, 3, 4, 3, 2, 3, 2, 2];
+  -- Slot start times in PKT chosen to avoid all seed.sql slots (09:00,10:00,11:00,12:00,17:30,23:00)
+  v_slot_times    time[] := ARRAY[
+    time '13:00', time '14:00', time '15:00', time '16:00', time '18:30'
+  ];
+
+  -- ICD-10 diagnosis pool (all verified in public.codes)
+  v_dx_codes      text[] := ARRAY[
+    'I10', 'E11.9', 'J06.9', 'A09', 'J45.909',
+    'N39.0', 'R50.9', 'A01.0', 'J20.9', 'B54'
+  ];
+  v_dx_displays   text[] := ARRAY[
+    'Essential (primary) hypertension',
+    'Type 2 diabetes mellitus without complications',
+    'Acute upper respiratory infection, unspecified',
+    'Infectious gastroenteritis and colitis, unspecified',
+    'Unspecified asthma, uncomplicated',
+    'Urinary tract infection, site not specified',
+    'Fever, unspecified',
+    'Typhoid fever',
+    'Acute bronchitis, unspecified',
+    'Unspecified malaria'
+  ];
+
+  -- Lab LOINC pool (all verified in public.codes)
+  v_lab_codes     text[] := ARRAY['58410-2', '4548-4', '24331-1', '24323-8', '3016-3', '1558-6'];
+  v_lab_displays  text[] := ARRAY[
+    'CBC panel - Blood by Automated count',
+    'Hemoglobin A1c/Hemoglobin.total in Blood',
+    'Lipid 1996 panel - Serum or Plasma',
+    'Comprehensive metabolic 2000 panel - Serum or Plasma',
+    'Thyrotropin [Units/volume] in Serum or Plasma',
+    'Fasting glucose [Mass/volume] in Serum or Plasma'
+  ];
+  v_lab_results   text[] := ARRAY[
+    'Hb 13.8 g/dL, WBC 7.1 x10^9/L, Platelets 245 x10^9/L — within normal limits.',
+    'HbA1c 6.7% — improved glycaemic control on oral therapy; repeat in 3 months.',
+    'Total cholesterol 186 mg/dL, LDL 108 mg/dL, HDL 48 mg/dL, TG 142 mg/dL — borderline.',
+    'Creatinine 0.9 mg/dL, eGFR >90, ALT 28 U/L, Electrolytes normal — renal and hepatic function intact.',
+    'TSH 2.4 mIU/L — euthyroid state maintained.',
+    'Fasting blood glucose 104 mg/dL — near target; continue dietary adherence.'
+  ];
+
+  -- Formulary pool (all verified in public.codes under urn:wumi:formulary)
+  v_rx_codes      text[] := ARRAY[
+    'METF-500', 'AMLO-5', 'LOSA-50', 'OMEP-20', 'AZITH-500',
+    'COAMOX-625', 'PARA-650', 'GLIM-2', 'ASP-75', 'CIPRO-500'
+  ];
+  v_rx_displays   text[] := ARRAY[
+    'Metformin 500mg tablet',
+    'Amlodipine 5mg tablet',
+    'Losartan 50mg tablet',
+    'Omeprazole 20mg capsule',
+    'Azithromycin 500mg tablet',
+    'Amoxicillin/clavulanate 625mg tablet',
+    'Paracetamol 650mg tablet',
+    'Glimepiride 2mg tablet',
+    'Aspirin 75mg tablet',
+    'Ciprofloxacin 500mg tablet'
+  ];
+  v_rx_dosages    text[] := ARRAY[
+    'Take 1 tablet twice daily with meals for 30 days.',
+    'Take 1 tablet once daily in the morning for 30 days.',
+    'Take 1 tablet once daily at bedtime for 30 days.',
+    'Take 1 capsule once daily 30 minutes before breakfast for 14 days.',
+    'Take 1 tablet once daily for 5 days.',
+    'Take 1 tablet every 12 hours after food for 7 days.',
+    'Take 1 tablet every 8 hours as needed for fever or pain (max 3g/day).',
+    'Take 1 tablet once daily before breakfast for 30 days.',
+    'Take 1 tablet once daily after lunch for 30 days.',
+    'Take 1 tablet twice daily for 7 days with plenty of water.'
+  ];
+
+  -- 14 paid invoice amounts totaling exactly PKR 145,000.00 (2.5% rail take = PKR 3,625.00)
+  v_paid_amounts  numeric[] := ARRAY[
+    9500, 11000, 8500, 12500, 10000, 7500, 11500,
+    9000, 13000, 10500, 9500, 12000, 10000, 10500
+  ];
+  v_pay_methods   text[] := ARRAY['bank_transfer', 'card', 'wallet', 'cash'];
+
+  -- 3 open/issued invoice amounts (PKR 20,000.00 outstanding)
+  v_open_amounts  numeric[] := ARRAY[6500, 8000, 5500];
+  v_open_offsets  int[]     := ARRAY[2, 1, 0];
+
+  -- Loop cursors & temporaries
+  i               int;
+  j               int;
+  v_day_offset    int;
+  v_appt_seq      int := 0;
+  v_enc_seq       int := 0;
+  v_pat_id        uuid;
+  v_appt_id       uuid;
+  v_enc_id        uuid;
+  v_inv_id        uuid;
+  v_pay_id        uuid;
+  v_sr_id         uuid;
+  v_mr_id         uuid;
+  v_start_ts      timestamptz;
+  v_end_ts        timestamptz;
+  v_appt_status   text;
+  v_dx_idx        int;
+  v_lab_idx       int;
+  v_rx_idx        int;
+  v_amt           numeric(12,2);
+  v_fee           numeric(12,2);
+  v_rem           numeric(12,2);
+  v_enc_ids       uuid[] := ARRAY[]::uuid[];
+  v_primary_encs  uuid[] := ARRAY[]::uuid[];
+BEGIN
+  v_today := (now() AT TIME ZONE v_tz)::date;
+
+  SELECT id INTO v_doc_prac_id
+  FROM public.practitioners
+  WHERE user_id = v_doctor_uid
+  LIMIT 1;
+
+  IF v_doc_prac_id IS NULL THEN
+    RAISE EXCEPTION 'Dev Doctor practitioner row not found; run scripts/demo-reset.sh first.';
+  END IF;
+
+  -- ── 1. Demo Pakistani Patients (8 additional patients + CNICs) ────────────
+  INSERT INTO public.patients (id, user_id, app_id, given_name, family_name, gender, birth_date)
+  VALUES
+    ('de000000-0000-4000-8000-000000000101', NULL, authz.issue_app_id(), 'Ayesha',  'Siddiqui', 'female', '1986-03-14'),
+    ('de000000-0000-4000-8000-000000000102', NULL, authz.issue_app_id(), 'Bilal',   'Mahmood',  'male',   '1979-11-02'),
+    ('de000000-0000-4000-8000-000000000103', NULL, authz.issue_app_id(), 'Fatima',  'Tariq',    'female', '1993-07-21'),
+    ('de000000-0000-4000-8000-000000000104', NULL, authz.issue_app_id(), 'Usman',   'Qureshi',  'male',   '1982-09-09'),
+    ('de000000-0000-4000-8000-000000000105', NULL, authz.issue_app_id(), 'Zainab',  'Hussain',  'female', '1991-01-28'),
+    ('de000000-0000-4000-8000-000000000106', NULL, authz.issue_app_id(), 'Hamza',   'Farooq',   'male',   '1975-06-17'),
+    ('de000000-0000-4000-8000-000000000107', NULL, authz.issue_app_id(), 'Sana',    'Mir',      'female', '1989-12-05'),
+    ('de000000-0000-4000-8000-000000000108', NULL, authz.issue_app_id(), 'Imran',   'Butt',     'male',   '1968-04-30')
+  ON CONFLICT (id) DO NOTHING;
+
+  FOR i IN 1..8 LOOP
+    v_pat_id := v_patients[i + 1];
+    INSERT INTO public.patient_identifiers (patient_id, type, system, value_cipher, value_bidx)
+    SELECT
+      v_pat_id,
+      'cnic',
+      'urn:pk:nadra:cnic',
+      authz.encrypt_phi('352021000010' || i::text),
+      authz.cnic_blind_index('352021000010' || i::text)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.patient_identifiers
+      WHERE patient_id = v_pat_id AND type = 'cnic'
+    );
+  END LOOP;
+
+  -- ── 2. 14 Days of Appointments (42 total) & Signed Encounters (37 total) ──
+  FOR i IN 1..14 LOOP
+    v_day_offset := 14 - i; -- 13 down to 0
+
+    FOR j IN 1..v_day_appts[i] LOOP
+      v_appt_seq := v_appt_seq + 1;
+      v_appt_id  := ('de000000-0000-4000-8000-0000000002' || lpad(v_appt_seq::text, 2, '0'))::uuid;
+
+      -- Ensure primary Dev Patient appears on days -12, -9, -6, -3, 0 for vitals linkage
+      IF j = 1 AND v_day_offset IN (12, 9, 6, 3, 0) THEN
+        v_pat_id := v_primary_pat;
+      ELSE
+        v_pat_id := v_patients[1 + ((v_appt_seq) % array_length(v_patients, 1))];
+      END IF;
+
+      v_start_ts := ((v_today - v_day_offset)::timestamp + v_slot_times[j]) AT TIME ZONE v_tz;
+      v_end_ts   := v_start_ts + interval '30 minutes';
+
+      IF v_day_offset = 0 AND j = 4 THEN
+        v_appt_status := 'booked';
+      ELSIF v_day_offset = 0 AND j = 3 THEN
+        v_appt_status := 'arrived';
+      ELSIF j <= v_day_encs[i] THEN
+        v_appt_status := 'fulfilled';
+      ELSE
+        v_appt_status := 'arrived';
+      END IF;
+
+      INSERT INTO public.appointments (
+        id, patient_id, organization_id, practitioner_id, status,
+        start_time, end_time, description, timezone, booked_by_uid,
+        is_overbook, created_at, updated_at
+      )
+      VALUES (
+        v_appt_id, v_pat_id, v_clinic_id, v_doc_prac_id, v_appt_status,
+        v_start_ts, v_end_ts,
+        CASE (v_appt_seq % 4)
+          WHEN 0 THEN 'OPD follow-up consultation'
+          WHEN 1 THEN 'Hypertension & diabetes review'
+          WHEN 2 THEN 'General medicine OPD visit'
+          ELSE 'Lab results & medication review'
+        END,
+        v_tz, v_admin_uid, false, v_start_ts - interval '2 hours', v_start_ts
+      )
+      ON CONFLICT DO NOTHING;
+
+      -- Create a signed/finished encounter for the first v_day_encs[i] slots
+      IF j <= v_day_encs[i] THEN
+        v_enc_seq := v_enc_seq + 1;
+        v_enc_id  := ('de000000-0000-4000-8000-0000000003' || lpad(v_enc_seq::text, 2, '0'))::uuid;
+        v_dx_idx  := 1 + ((v_enc_seq - 1) % array_length(v_dx_codes, 1));
+
+        PERFORM set_config('wumi.appointment_stamp', v_appt_id::text, true);
+
+        INSERT INTO public.encounters (
+          id, patient_id, organization_id, practitioner_id, appointment_id,
+          status, class_code, class_display, period_start, period_end,
+          diagnosis_system, diagnosis_code, diagnosis_display,
+          note_cipher, reason_narrative_cipher, assessment_cipher,
+          recorded_by, created_at, updated_at
+        )
+        VALUES (
+          v_enc_id, v_pat_id, v_clinic_id, v_doc_prac_id, v_appt_id,
+          'finished', 'AMB', 'Ambulatory', v_start_ts, v_end_ts,
+          'http://hl7.org/fhir/sid/icd-10', v_dx_codes[v_dx_idx], v_dx_displays[v_dx_idx],
+          authz.encrypt_phi('Patient examined in OPD. Vitals reviewed and stable. Counseling provided on adherence and red-flag symptoms.'),
+          authz.encrypt_phi('Scheduled outpatient clinic visit for ' || lower(v_dx_displays[v_dx_idx]) || '.'),
+          authz.encrypt_phi('Primary assessment: ' || v_dx_displays[v_dx_idx] || '. Plan signed and shared with patient.'),
+          v_doctor_uid, v_start_ts, v_end_ts
+        )
+        ON CONFLICT (id) DO NOTHING;
+
+        v_enc_ids := array_append(v_enc_ids, v_enc_id);
+        IF v_pat_id = v_primary_pat AND v_day_offset IN (12, 9, 6, 3, 0) THEN
+          v_primary_encs := array_append(v_primary_encs, v_enc_id);
+        END IF;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- Clear appointment stamp
+  PERFORM set_config('wumi.appointment_stamp', '', true);
+
+  -- ── 3. Multi-Point Vitals on Primary Seeded Patient (5 timestamps x 6 vitals) ─
+  -- Renders crisp sparkline trends on /patients/e0000000-0000-0000-0000-0000000000d1
+  DECLARE
+    v_vital_offsets int[]     := ARRAY[12, 9, 6, 3, 0];
+    v_sys_bp        numeric[] := ARRAY[144, 138, 134, 129, 124];
+    v_dia_bp        numeric[] := ARRAY[92,  88,  85,  82,  79];
+    v_hr            numeric[] := ARRAY[86,  82,  79,  76,  72];
+    v_spo2          numeric[] := ARRAY[96,  97,  97,  98,  99];
+    v_temp          numeric[] := ARRAY[37.6, 37.3, 37.0, 36.8, 36.7];
+    v_weight        numeric[] := ARRAY[81.5, 81.2, 80.8, 80.5, 80.2];
+    v_obs_ts        timestamptz;
+    v_obs_enc       uuid;
+    v_obs_base      int;
+  BEGIN
+    FOR i IN 1..5 LOOP
+      v_obs_ts   := ((v_today - v_vital_offsets[i])::timestamp + time '13:10') AT TIME ZONE v_tz;
+      v_obs_enc  := v_primary_encs[i];
+      v_obs_base := (i - 1) * 6;
+
+      INSERT INTO public.observations (
+        id, patient_id, organization_id, encounter_id, performer_id,
+        status, code_system, code_code, code_display,
+        value_type, value_quantity, value_unit, effective_time, created_at
+      )
+      VALUES
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 1)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '8480-6', 'Systolic blood pressure',
+         'quantity', v_sys_bp[i], 'mmHg', v_obs_ts, v_obs_ts),
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 2)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '8462-4', 'Diastolic blood pressure',
+         'quantity', v_dia_bp[i], 'mmHg', v_obs_ts, v_obs_ts),
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 3)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '8867-4', 'Heart rate',
+         'quantity', v_hr[i], 'beats/min', v_obs_ts, v_obs_ts),
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 4)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '59408-5', 'Oxygen saturation in Arterial blood by Pulse oximetry',
+         'quantity', v_spo2[i], '%', v_obs_ts, v_obs_ts),
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 5)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '8310-5', 'Body temperature',
+         'quantity', v_temp[i], '°C', v_obs_ts, v_obs_ts),
+        (('de000000-0000-4000-8000-0000000004' || lpad((v_obs_base + 6)::text, 2, '0'))::uuid,
+         v_primary_pat, v_clinic_id, v_obs_enc, v_doc_prac_id,
+         'final', 'http://loinc.org', '29463-7', 'Body weight',
+         'quantity', v_weight[i], 'kg', v_obs_ts, v_obs_ts)
+      ON CONFLICT (id) DO NOTHING;
+    END LOOP;
+  END;
+
+  -- ── 4. Billing & Wumi Rails: 14 Paid Invoices (PKR 145,000) + 3 Open ──────
+  -- 2.5% Wumi Rails take on PKR 145,000 = PKR 3,625.00 accrued.
+  FOR i IN 1..14 LOOP
+    v_day_offset := 14 - i; -- 13 down to 0
+    v_start_ts   := ((v_today - v_day_offset)::timestamp + time '15:45') AT TIME ZONE v_tz;
+    v_inv_id     := ('de000000-0000-4000-8000-0000000005' || lpad(i::text, 2, '0'))::uuid;
+    v_pay_id     := ('de000000-0000-4000-8000-0000000006' || lpad(i::text, 2, '0'))::uuid;
+    v_pat_id     := v_patients[1 + ((i - 1) % array_length(v_patients, 1))];
+    v_enc_id     := v_enc_ids[1 + ((i - 1) % array_length(v_enc_ids, 1))];
+    v_amt        := v_paid_amounts[i];
+    v_fee        := round(v_amt * 0.025, 2);
+    v_rem        := v_amt - 3500.00; -- remainder after Consultation(1500) + HbA1c(1200) + CBC(800)
+
+    INSERT INTO public.invoices (
+      id, organization_id, patient_id, encounter_id, number, status,
+      currency, subtotal, total, amount_paid, issued_at, created_by, created_at, updated_at
+    )
+    VALUES (
+      v_inv_id, v_clinic_id, v_pat_id, v_enc_id,
+      'INV-DEMO-2026-' || lpad(i::text, 3, '0'),
+      'paid', 'PKR', v_amt, v_amt, v_amt,
+      v_start_ts, v_admin_uid, v_start_ts, v_start_ts + interval '10 minutes'
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.invoice_lines (id, invoice_id, service_id, description, quantity, unit_price, amount, created_at)
+    VALUES
+      (('de000000-0000-4000-8000-0000000015' || lpad((i * 3 - 2)::text, 2, '0'))::uuid,
+       v_inv_id, v_svc_consult, 'Outpatient consultation', 1, 1500.00, 1500.00, v_start_ts),
+      (('de000000-0000-4000-8000-0000000015' || lpad((i * 3 - 1)::text, 2, '0'))::uuid,
+       v_inv_id, v_svc_hba1c, 'HbA1c + CBC diagnostic workup', 1, 2000.00, 2000.00, v_start_ts),
+      (('de000000-0000-4000-8000-0000000015' || lpad((i * 3)::text, 2, '0'))::uuid,
+       v_inv_id, v_svc_ecg, 'Comprehensive OPD & diagnostic care package', 1, v_rem, v_rem, v_start_ts)
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.payments (
+      id, invoice_id, organization_id, amount, method, reference,
+      received_by, received_at, idempotency_key
+    )
+    VALUES (
+      v_pay_id, v_inv_id, v_clinic_id, v_amt,
+      v_pay_methods[1 + ((i - 1) % array_length(v_pay_methods, 1))],
+      'RAAST-PK-' || lpad((202600 + i)::text, 6, '0'),
+      v_admin_uid, v_start_ts + interval '10 minutes',
+      'demo-pay-idemp-' || lpad(i::text, 3, '0')
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.rails_entries (
+      id, organization_id, payment_id, invoice_id, kind, source,
+      base_amount, rate, fee_amount, currency, status, accrued_at
+    )
+    VALUES (
+      ('de000000-0000-4000-8000-0000000007' || lpad(i::text, 2, '0'))::uuid,
+      v_clinic_id, v_pay_id, v_inv_id,
+      'rail_fee', 'payment', v_amt, 0.02500, v_fee,
+      'PKR', 'accrued', v_start_ts + interval '10 minutes'
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- 3 Issued / Open PKR Invoices (PKR 20,000.00 outstanding)
+  FOR i IN 1..3 LOOP
+    v_start_ts := ((v_today - v_open_offsets[i])::timestamp + time '16:40') AT TIME ZONE v_tz;
+    v_inv_id   := ('de000000-0000-4000-8000-0000000005' || lpad((14 + i)::text, 2, '0'))::uuid;
+    v_pat_id   := v_patients[1 + ((i + 3) % array_length(v_patients, 1))];
+    v_amt      := v_open_amounts[i];
+
+    INSERT INTO public.invoices (
+      id, organization_id, patient_id, number, status,
+      currency, subtotal, total, amount_paid, issued_at, created_by, created_at, updated_at
+    )
+    VALUES (
+      v_inv_id, v_clinic_id, v_pat_id,
+      'INV-DEMO-2026-' || lpad((14 + i)::text, 3, '0'),
+      'issued', 'PKR', v_amt, v_amt, 0.00,
+      v_start_ts, v_admin_uid, v_start_ts, v_start_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.invoice_lines (id, invoice_id, service_id, description, quantity, unit_price, amount, created_at)
+    VALUES
+      (('de000000-0000-4000-8000-0000000015' || lpad((42 + i * 2 - 1)::text, 2, '0'))::uuid,
+       v_inv_id, v_svc_consult, 'Outpatient consultation', 1, 1500.00, 1500.00, v_start_ts),
+      (('de000000-0000-4000-8000-0000000015' || lpad((42 + i * 2)::text, 2, '0'))::uuid,
+       v_inv_id, v_svc_cbc, 'Specialist diagnostic panel', 1, v_amt - 1500.00, v_amt - 1500.00, v_start_ts)
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- ── 5. Lab Orders: 24 Completed/Released + 2 Active Pending (~80% gauge) ──
+  -- Note: seed.sql already seeds 4 active lab orders in the 14-day window,
+  -- so 24 completed + 2 active yields 24/30 = 80% released on the dashboard.
+  FOR i IN 1..24 LOOP
+    v_day_offset := (i - 1) % 14;
+    v_start_ts   := ((v_today - v_day_offset)::timestamp + time '14:20') AT TIME ZONE v_tz;
+    v_sr_id      := ('de000000-0000-4000-8000-0000000008' || lpad(i::text, 2, '0'))::uuid;
+    v_pat_id     := v_patients[1 + ((i - 1) % array_length(v_patients, 1))];
+    v_enc_id     := v_enc_ids[1 + ((i - 1) % array_length(v_enc_ids, 1))];
+    v_lab_idx    := 1 + ((i - 1) % array_length(v_lab_codes, 1));
+
+    INSERT INTO public.service_requests (
+      id, patient_id, organization_id, requester_id, encounter_id,
+      status, intent, code_system, code_code, code_display,
+      note_cipher, authored_on, priority, fulfillment_actor,
+      accepted_by, accepted_by_org, accepted_at, visibility_scope,
+      created_at, updated_at
+    )
+    VALUES (
+      v_sr_id, v_pat_id, v_clinic_id, v_doc_prac_id, v_enc_id,
+      'completed', 'order', 'http://loinc.org', v_lab_codes[v_lab_idx], v_lab_displays[v_lab_idx],
+      authz.encrypt_phi('Routine OPD diagnostic workup ordered by Wumi Dev Clinic.'),
+      v_start_ts, CASE WHEN i % 5 = 0 THEN 'urgent' ELSE 'routine' END, 'lab',
+      v_lab_tech_uid, v_lab_id, v_start_ts + interval '90 minutes', 'global',
+      v_start_ts, v_start_ts + interval '4 hours'
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.diagnostic_reports (
+      id, patient_id, organization_id, service_request_id, status,
+      code_system, code_code, code_display, conclusion_cipher,
+      effective_time, issued_at, collected_at, specimen_type,
+      created_at, updated_at
+    )
+    VALUES (
+      ('de000000-0000-4000-8000-0000000018' || lpad(i::text, 2, '0'))::uuid,
+      v_pat_id, v_lab_id, v_sr_id, 'final',
+      'http://loinc.org', v_lab_codes[v_lab_idx], v_lab_displays[v_lab_idx],
+      authz.encrypt_phi(v_lab_results[v_lab_idx]),
+      v_start_ts + interval '3 hours', v_start_ts + interval '4 hours',
+      v_start_ts + interval '2 hours', 'venous_blood',
+      v_start_ts + interval '3 hours', v_start_ts + interval '4 hours'
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- 2 Active Pending Lab Orders
+  FOR i IN 1..2 LOOP
+    v_start_ts := ((v_today)::timestamp + time '16:15' + (i * interval '15 minutes')) AT TIME ZONE v_tz;
+    v_sr_id    := ('de000000-0000-4000-8000-0000000008' || lpad((24 + i)::text, 2, '0'))::uuid;
+    v_pat_id   := v_patients[i + 1];
+    v_lab_idx  := i;
+
+    INSERT INTO public.service_requests (
+      id, patient_id, organization_id, requester_id,
+      status, intent, code_system, code_code, code_display,
+      note_cipher, authored_on, priority, fulfillment_actor,
+      visibility_scope, created_at, updated_at
+    )
+    VALUES (
+      v_sr_id, v_pat_id, v_clinic_id, v_doc_prac_id,
+      'active', 'order', 'http://loinc.org', v_lab_codes[v_lab_idx], v_lab_displays[v_lab_idx],
+      authz.encrypt_phi('Awaiting specimen collection at Wumi Dev Diagnostic Lab.'),
+      v_start_ts, 'routine', 'lab', 'global', v_start_ts, v_start_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- ── 6. Prescriptions: 42 Completed/Dispensed + 3 Active (~78% gauge) ──────
+  -- Note: seed.sql already seeds 9 active Rx in the 14-day window,
+  -- so 42 dispensed + 3 active yields 42/54 = 77.8% dispensed on the dashboard.
+  FOR i IN 1..42 LOOP
+    v_day_offset := (i - 1) % 14;
+    v_start_ts   := ((v_today - v_day_offset)::timestamp + time '15:10' + ((i % 3) * interval '10 minutes')) AT TIME ZONE v_tz;
+    v_mr_id      := ('de000000-0000-4000-8000-000000000a' || lpad(i::text, 2, '0'))::uuid;
+    v_pat_id     := v_patients[1 + ((i - 1) % array_length(v_patients, 1))];
+    v_enc_id     := v_enc_ids[1 + ((i - 1) % array_length(v_enc_ids, 1))];
+    v_rx_idx     := 1 + ((i - 1) % array_length(v_rx_codes, 1));
+
+    INSERT INTO public.medication_requests (
+      id, patient_id, organization_id, encounter_id, prescriber_id,
+      status, intent, medication_code_system, medication_code_code, medication_code_display,
+      note_cipher, dosage_instruction_narrative_cipher, authored_on,
+      dose_quantity, dose_unit, route, frequency, duration_days, dispense_quantity, dispense_unit,
+      accepted_by, accepted_by_org, accepted_at, visibility_scope,
+      created_at, updated_at
+    )
+    VALUES (
+      v_mr_id, v_pat_id, v_clinic_id, v_enc_id, v_doc_prac_id,
+      'completed', 'order', 'urn:wumi:formulary', v_rx_codes[v_rx_idx], v_rx_displays[v_rx_idx],
+      authz.encrypt_phi('Dispensed via Wumi Dev Pharmacy.'),
+      authz.encrypt_phi(v_rx_dosages[v_rx_idx]),
+      v_start_ts,
+      1, 'tablet', 'oral', 'daily', 30, 30, 'tablet',
+      v_pharm_uid, v_pharmacy_id, v_start_ts + interval '45 minutes', 'global',
+      v_start_ts, v_start_ts + interval '1 hour'
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.medication_dispenses (
+      id, patient_id, organization_id, medication_request_id, status,
+      quantity_value, quantity_unit, handed_over_at,
+      dispensed_code_system, dispensed_code_code, dispensed_code_display,
+      fill_number, idempotency_key, created_at, updated_at
+    )
+    VALUES (
+      ('de000000-0000-4000-8000-000000001a' || lpad(i::text, 2, '0'))::uuid,
+      v_pat_id, v_pharmacy_id, v_mr_id, 'completed',
+      30, 'tablet', v_start_ts + interval '1 hour',
+      'urn:wumi:formulary', v_rx_codes[v_rx_idx], v_rx_displays[v_rx_idx],
+      1, 'demo-disp-idemp-' || lpad(i::text, 3, '0'),
+      v_start_ts + interval '1 hour', v_start_ts + interval '1 hour'
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- 3 Active Prescriptions
+  FOR i IN 1..3 LOOP
+    v_start_ts := ((v_today)::timestamp + time '17:00' + (i * interval '10 minutes')) AT TIME ZONE v_tz;
+    v_mr_id    := ('de000000-0000-4000-8000-000000000a' || lpad((42 + i)::text, 2, '0'))::uuid;
+    v_pat_id   := v_patients[i + 2];
+    v_rx_idx   := i;
+
+    INSERT INTO public.medication_requests (
+      id, patient_id, organization_id, prescriber_id,
+      status, intent, medication_code_system, medication_code_code, medication_code_display,
+      note_cipher, dosage_instruction_narrative_cipher, authored_on,
+      dose_quantity, dose_unit, route, frequency, duration_days, dispense_quantity, dispense_unit,
+      visibility_scope, created_at, updated_at
+    )
+    VALUES (
+      v_mr_id, v_pat_id, v_clinic_id, v_doc_prac_id,
+      'active', 'order', 'urn:wumi:formulary', v_rx_codes[v_rx_idx], v_rx_displays[v_rx_idx],
+      authz.encrypt_phi('Ready for pharmacy pickup.'),
+      authz.encrypt_phi(v_rx_dosages[v_rx_idx]),
+      v_start_ts,
+      1, 'tablet', 'oral', 'daily', 30, 30, 'tablet',
+      'global', v_start_ts, v_start_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- ── 7. Governance: 9 Active Consents + 18 Audited Chart Reads ─────────────
+  FOR i IN 1..array_length(v_patients, 1) LOOP
+    v_pat_id := v_patients[i];
+    INSERT INTO public.consents (
+      id, patient_id, grantee_type, grantee_facility_id, scope, category,
+      status, expires_at, granted_by, purpose, created_at
+    )
+    VALUES (
+      ('de000000-0000-4000-8000-000000000b' || lpad(i::text, 2, '0'))::uuid,
+      v_pat_id, 'facility', v_clinic_id, 'whole', NULL,
+      'active', now() + interval '180 days',
+      CASE WHEN v_pat_id = v_primary_pat THEN v_patient_uid ELSE v_admin_uid END,
+      'records.share',
+      ((v_today - (14 - i))::timestamp + time '10:00') AT TIME ZONE v_tz
+    )
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+
+  FOR i IN 1..18 LOOP
+    v_day_offset := (i - 1) % 14;
+    v_start_ts   := ((v_today - v_day_offset)::timestamp + time '14:05' + ((i % 3) * interval '12 minutes')) AT TIME ZONE v_tz;
+    v_pat_id     := v_patients[1 + ((i - 1) % array_length(v_patients, 1))];
+
+    INSERT INTO authz.audit_log (
+      id, ts, actor_uid, actor_role, table_name, row_pk, action, new_data
+    )
+    VALUES (
+      ('de000000-0000-4000-8000-000000000c' || lpad(i::text, 2, '0'))::uuid,
+      v_start_ts,
+      CASE WHEN i % 3 = 0 THEN v_nurse_uid ELSE v_doctor_uid END,
+      CASE WHEN i % 3 = 0 THEN 'nurse' ELSE 'doctor' END,
+      CASE (i % 3) WHEN 0 THEN 'patients' WHEN 1 THEN 'encounters' ELSE 'diagnostic_reports' END,
+      v_pat_id,
+      'READ',
+      jsonb_build_object(
+        'organization_id', v_clinic_id::text,
+        'patient_id', v_pat_id::text,
+        'purpose', 'clinical_care'
+      )
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+
+  -- ── 8. Platform Onboarding: 1 Pending Organization Application ──────────────
+  INSERT INTO public.organizations (
+    id, name, legal_registration_no, country_code, city,
+    verification_status, verification_docs, submitted_by, created_at, updated_at
+  )
+  VALUES (
+    'de000000-0000-4000-8000-000000000901',
+    'Smile Center Dental Clinic',
+    'PHC-LHR-2026-08421',
+    'PK',
+    'Lahore',
+    'pending',
+    jsonb_build_array(
+      jsonb_build_object('type', 'phc_license', 'filename', 'phc-registration-2026.pdf', 'uploaded_at', to_char(now() - interval '2 days', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+      jsonb_build_object('type', 'ntn_certificate', 'filename', 'fbr-ntn-smile-center.pdf', 'uploaded_at', to_char(now() - interval '2 days', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+    ),
+    v_admin_uid,
+    now() - interval '2 days',
+    now() - interval '2 days'
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+END $$;
+
+COMMIT;
