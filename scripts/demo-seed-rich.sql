@@ -897,6 +897,53 @@ BEGIN
     )
   ON CONFLICT (id) DO NOTHING;
 
+  -- ── 14. Chronic Care Plans (2 active plans for Dev Patient) ──────────────
+  INSERT INTO public.chronic_care_plans (
+    id, patient_id, facility_id, authored_by,
+    title, condition_code, category, status,
+    target_metric, target_value, current_value,
+    review_interval_days, next_review_date, care_instructions,
+    created_at, updated_at
+  )
+  VALUES
+    (
+      'de000000-0000-4000-8000-000000001401',
+      v_primary_pat,
+      v_clinic_id,
+      v_doctor_uid,
+      'Type 2 Diabetes Glycaemic Control',
+      'E11.9',
+      'diabetes',
+      'active',
+      'HbA1c',
+      '< 7.0 %',
+      '6.7 %',
+      90,
+      v_today + 45,
+      'Continue Metformin 500mg twice daily with meals, check fasting blood glucose twice weekly, follow low-glycaemic diet, and repeat HbA1c every 3 months.',
+      ((v_today - 10)::timestamp + time '14:15') AT TIME ZONE v_tz,
+      ((v_today - 1)::timestamp + time '10:30') AT TIME ZONE v_tz
+    ),
+    (
+      'de000000-0000-4000-8000-000000001402',
+      v_primary_pat,
+      v_clinic_id,
+      v_doctor_uid,
+      'Essential Hypertension Blood Pressure Control',
+      'I10',
+      'hypertension',
+      'active',
+      'Blood pressure',
+      '< 130/80 mmHg',
+      '124/79 mmHg',
+      30,
+      v_today + 14,
+      'Maintain daily morning antihypertensive therapy, limit dietary sodium below 2 g/day, log home blood pressure readings 3 times weekly, and monitor serum electrolytes.',
+      ((v_today - 8)::timestamp + time '15:00') AT TIME ZONE v_tz,
+      ((v_today)::timestamp + time '14:20') AT TIME ZONE v_tz
+    )
+  ON CONFLICT (id) DO NOTHING;
+
 END $$;
 
 COMMIT;

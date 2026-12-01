@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
+import '../../care_plans/widgets/care_plans_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../../timeline/domain/timeline_entry.dart';
@@ -91,6 +92,12 @@ class PatientHomeScreen extends ConsumerWidget {
 
                 // (2d) Cross-facility specialist referrals (0216).
                 PatientReferralsCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2e) Chronic care plans & longitudinal targets (0217).
+                PatientCarePlansCard(
                   silentOnError: true,
                   margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
                 ),
