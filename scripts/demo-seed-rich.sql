@@ -833,6 +833,70 @@ BEGIN
     END LOOP;
   END;
 
+  -- ── 13. Cross-Facility Clinical Referrals (3 for Dev Patient) ────────────
+  INSERT INTO public.clinical_referrals (
+    id, patient_id, encounter_id, from_facility_id, to_facility_id,
+    referring_user_id, target_specialty, priority, status,
+    reason_text, clinical_notes, response_note, responded_by, responded_at,
+    created_at, updated_at
+  )
+  VALUES
+    (
+      'de000000-0000-4000-8000-000000001301',
+      v_primary_pat,
+      v_primary_encs[5],
+      v_clinic_id,
+      NULL,
+      v_doctor_uid,
+      'Cardiology',
+      'urgent',
+      'pending',
+      'Persistent exertional dyspnoea and borderline elevated blood pressure despite oral therapy; request urgent cardiology evaluation and echocardiography.',
+      'Recent vitals trending down to 124/79 mmHg; baseline ECG performed at Wumi Dev Clinic. Serum potassium 6.4 mmol/L flagged today.',
+      NULL,
+      NULL,
+      NULL,
+      ((v_today)::timestamp + time '14:30') AT TIME ZONE v_tz,
+      ((v_today)::timestamp + time '14:30') AT TIME ZONE v_tz
+    ),
+    (
+      'de000000-0000-4000-8000-000000001302',
+      v_primary_pat,
+      v_primary_encs[4],
+      v_clinic_id,
+      NULL,
+      v_doctor_uid,
+      'Endocrinology',
+      'routine',
+      'accepted',
+      'Routine endocrinology follow-up for Type 2 diabetes mellitus medication titration and HbA1c review.',
+      'HbA1c improved to 6.7% on Metformin 500mg BD. Evaluate need for SGLT2 inhibitor given cardiovascular risk profile.',
+      'Referral accepted; scheduled for next available diabetes clinic slot with fasting lipid and renal panel review.',
+      v_doctor_uid,
+      ((v_today - 2)::timestamp + time '11:15') AT TIME ZONE v_tz,
+      ((v_today - 3)::timestamp + time '14:00') AT TIME ZONE v_tz,
+      ((v_today - 2)::timestamp + time '11:15') AT TIME ZONE v_tz
+    ),
+    (
+      'de000000-0000-4000-8000-000000001303',
+      v_primary_pat,
+      v_primary_encs[3],
+      v_clinic_id,
+      NULL,
+      v_doctor_uid,
+      'Ophthalmology',
+      'routine',
+      'completed',
+      'Annual dilated fundoscopy and diabetic retinopathy screening for Type 2 diabetes mellitus.',
+      'No visual complaints reported; baseline screening due per ADA/PK diabetes guidelines.',
+      'Dilated fundoscopy completed: bilateral optic discs healthy, no microaneurysms or diabetic retinopathy detected. Repeat annually.',
+      v_doctor_uid,
+      ((v_today - 5)::timestamp + time '16:20') AT TIME ZONE v_tz,
+      ((v_today - 6)::timestamp + time '13:45') AT TIME ZONE v_tz,
+      ((v_today - 5)::timestamp + time '16:20') AT TIME ZONE v_tz
+    )
+  ON CONFLICT (id) DO NOTHING;
+
 END $$;
 
 COMMIT;

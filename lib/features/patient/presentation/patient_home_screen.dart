@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
+import '../../referrals/widgets/referrals_panel.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../../timeline/domain/timeline_entry.dart';
 import '../../timeline/providers/timeline_provider.dart';
@@ -87,6 +88,12 @@ class PatientHomeScreen extends ConsumerWidget {
                 // (2c) Longitudinal health insights & privacy pulse (0215).
                 const PatientHealthInsightsCard(silentOnError: true),
                 SizedBox(height: dimens.lg),
+
+                // (2d) Cross-facility specialist referrals (0216).
+                PatientReferralsCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
 
                 // (3) Quick actions — the wired ones are routed; still-unbuilt
                 // ones keep the "Soon" pill (ENGINEERING.md §2.1).

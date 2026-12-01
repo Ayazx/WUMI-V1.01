@@ -19,6 +19,7 @@ import '../../../appointments/providers/patient_appointments_provider.dart'
 import '../../../appointments/providers/provider_schedule_provider.dart'
     show schedulePatientLabelsProvider, scheduleLabelKey;
 import '../../../auth/providers/auth_state_provider.dart';
+import '../../../referrals/widgets/referrals_panel.dart';
 import '../../../shell/widgets/shell_widgets.dart';
 import '../../lookup/data/clinician_lookup_repository.dart'
     show ClinicianLookupException;
@@ -149,6 +150,11 @@ class ClinicianWorklistScreen extends ConsumerWidget {
                     _OpenOrders(summary: w),
                   ],
                   if (selectedOrgId != null) ...[
+                    SizedBox(height: dimens.md),
+                    FacilityReferralsPanel(
+                      facilityId: selectedOrgId,
+                      silentOnError: true,
+                    ),
                     SizedBox(height: dimens.md),
                     RoleAnalyticsPanel(
                       facilityId: selectedOrgId,
