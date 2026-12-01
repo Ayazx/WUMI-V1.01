@@ -638,6 +638,201 @@ BEGIN
   )
   ON CONFLICT (id) DO NOTHING;
 
+  -- ── 9. Emergency Break-Glass Events (1 reviewed + 1 pending review) ───────
+  INSERT INTO public.break_glass_grants (
+    id, patient_id, actor_user_id, facility_id, reason, reason_code, started_at, expires_at
+  )
+  VALUES
+    ('de000000-0000-4000-8000-000000001001',
+     v_patients[2], v_doctor_uid, v_clinic_id,
+     'Acute chest tightness in ER triage; patient unable to recall allergy history.',
+     'emergency_treatment',
+     now() - interval '3 days', now() - interval '3 days' + interval '1 hour'),
+    ('de000000-0000-4000-8000-000000001002',
+     v_primary_pat, v_doctor_uid, v_clinic_id,
+     'Urgent handover review for abnormal outpatient electrolytes prior to clinic callback.',
+     'care_continuity',
+     now() - interval '2 hours', now() - interval '1 hour')
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO public.break_glass_reviews (
+    id, grant_id, facility_id, reviewer_user_id, outcome, note_cipher, reviewed_at
+  )
+  VALUES (
+    'de000000-0000-4000-8000-000000001011',
+    'de000000-0000-4000-8000-000000001001',
+    v_clinic_id,
+    v_admin_uid,
+    'justified',
+    authz.encrypt_phi('Verified against ER intake log; acute presentation justified emergency chart access.'),
+    now() - interval '2 days'
+  )
+  ON CONFLICT DO NOTHING;
+
+  -- ── 10. Critical Lab Alert (HH Potassium 6.4 mmol/L; trigger raises alert) ─
+  DECLARE
+    v_crit_ts  timestamptz := ((v_today)::timestamp + time '14:00') AT TIME ZONE v_tz;
+    v_crit_sr  CONSTANT uuid := 'de000000-0000-4000-8000-000000000899';
+    v_crit_dr  CONSTANT uuid := 'de000000-0000-4000-8000-000000001899';
+    v_crit_obs CONSTANT uuid := 'de000000-0000-4000-8000-000000000499';
+  BEGIN
+    INSERT INTO public.service_requests (
+      id, patient_id, organization_id, requester_id, encounter_id,
+      status, intent, code_system, code_code, code_display,
+      note_cipher, authored_on, priority, fulfillment_actor,
+      accepted_by, accepted_by_org, accepted_at, visibility_scope,
+      created_at, updated_at
+    )
+    VALUES (
+      v_crit_sr, v_primary_pat, v_clinic_id, v_doc_prac_id, v_primary_encs[5],
+      'completed', 'order', 'http://loinc.org', '24323-8',
+      'Comprehensive metabolic 2000 panel - Serum or Plasma',
+      authz.encrypt_phi('STAT serum electrolytes ordered for hyperkalaemia workup.'),
+      v_crit_ts - interval '45 minutes', 'stat', 'lab',
+      v_lab_tech_uid, v_lab_id, v_crit_ts - interval '35 minutes', 'global',
+      v_crit_ts - interval '45 minutes', v_crit_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.diagnostic_reports (
+      id, patient_id, organization_id, service_request_id, status,
+      code_system, code_code, code_display, conclusion_cipher,
+      effective_time, issued_at, collected_at, specimen_type,
+      created_at, updated_at
+    )
+    VALUES (
+      v_crit_dr, v_primary_pat, v_lab_id, v_crit_sr, 'final',
+      'http://loinc.org', '24323-8',
+      'Comprehensive metabolic 2000 panel - Serum or Plasma',
+      authz.encrypt_phi('CRITICAL HIGH Potassium 6.4 mmol/L (ref 3.5-5.1). Immediate clinician review required.'),
+      v_crit_ts - interval '10 minutes', v_crit_ts,
+      v_crit_ts - interval '25 minutes', 'venous_blood',
+      v_crit_ts - interval '10 minutes', v_crit_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    -- trg_observations_flag_critical automatically inserts the open lab_critical_alerts row.
+    INSERT INTO public.observations (
+      id, patient_id, organization_id, encounter_id, service_request_id, diagnostic_report_id,
+      performer_id, status, code_system, code_code, code_display,
+      value_type, value_quantity, value_unit,
+      reference_range_low, reference_range_high, reference_range_unit,
+      interpretation, interpretation_overridden, effective_time, created_at
+    )
+    VALUES (
+      v_crit_obs, v_primary_pat, v_lab_id, v_primary_encs[5], v_crit_sr, v_crit_dr,
+      v_doc_prac_id, 'final', 'http://loinc.org', '2823-3',
+      'Potassium [Moles/volume] in Serum or Plasma',
+      'quantity', 6.4, 'mmol/L',
+      3.5, 5.1, 'mmol/L',
+      'HH', false, v_crit_ts, v_crit_ts
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END;
+
+  -- ── 11. Pharmacy Safety Hold (1 active hold on claimed demo prescription) ─
+  DECLARE
+    v_hold_rx       CONSTANT uuid := 'de000000-0000-4000-8000-000000000a45';
+    v_hold_findings jsonb;
+    v_hold_digest   text;
+  BEGIN
+    UPDATE public.medication_requests
+       SET accepted_by     = v_pharm_uid,
+           accepted_by_org = v_pharmacy_id,
+           accepted_at     = COALESCE(accepted_at, created_at + interval '15 minutes')
+     WHERE id = v_hold_rx
+       AND accepted_by_org IS NULL;
+
+    v_hold_findings := jsonb_build_array(
+      jsonb_build_object(
+        'finding_id', 'demo-ddi-losartan-potassium',
+        'kind',       'ddi',
+        'tier',       'contraindicated',
+        'summary',    'Losartan 50mg with hyperkalaemia risk — pharmacist verification required'
+      )
+    );
+    v_hold_digest := authz.safety_hold_digest(v_hold_findings);
+
+    INSERT INTO public.medication_safety_holds (
+      id, medication_request_id, patient_id, organization_id,
+      status, findings, result_digest, placed_by, placed_at
+    )
+    VALUES (
+      'de000000-0000-4000-8000-000000001051',
+      v_hold_rx,
+      v_patients[5],
+      v_pharmacy_id,
+      'active',
+      v_hold_findings,
+      v_hold_digest,
+      v_pharm_uid,
+      now() - interval '35 minutes'
+    )
+    ON CONFLICT DO NOTHING;
+  END;
+
+  -- ── 12. Settlement Batches (2 closed past days: 1 settled + 1 reconciled) ─
+  DECLARE
+    v_b_idx    int;
+    v_b_date   date;
+    v_b_start  timestamptz;
+    v_b_end    timestamptz;
+    v_b_id     uuid;
+    v_b_item   uuid;
+    v_b_pay    uuid;
+    v_b_inv    uuid;
+    v_b_rail   uuid;
+    v_b_rec    jsonb;
+    v_b_status text;
+  BEGIN
+    FOR v_b_idx IN 1..2 LOOP
+      v_b_date   := v_today - (14 - v_b_idx); -- today - 13, today - 12 (closed days)
+      v_b_start  := v_b_date::timestamp AT TIME ZONE v_tz;
+      v_b_end    := (v_b_date + 1)::timestamp AT TIME ZONE v_tz;
+      v_b_id     := ('de000000-0000-4000-8000-00000000110' || v_b_idx::text)::uuid;
+      v_b_item   := ('de000000-0000-4000-8000-00000000120' || v_b_idx::text)::uuid;
+      v_b_inv    := ('de000000-0000-4000-8000-00000000050' || v_b_idx::text)::uuid;
+      v_b_pay    := ('de000000-0000-4000-8000-00000000060' || v_b_idx::text)::uuid;
+      v_b_rail   := ('de000000-0000-4000-8000-00000000070' || v_b_idx::text)::uuid;
+      v_b_status := CASE WHEN v_b_idx = 1 THEN 'settled' ELSE 'reconciled' END;
+
+      v_b_rec := authz.settlement_reconcile(v_clinic_id, ARRAY[v_b_pay]);
+
+      INSERT INTO public.settlement_batches (
+        id, organization_id, period_kind, period_start, period_end,
+        window_start, window_end, currency,
+        payment_count, invoice_count, gross_collected, fee_rate,
+        ledger_fee_total, rounding_adjustment, platform_fee, net_payable,
+        status, reconciliation, created_by, created_at, settled_by, settled_at
+      )
+      VALUES (
+        v_b_id, v_clinic_id, 'daily', v_b_date, v_b_date,
+        v_b_start, v_b_end, (v_b_rec ->> 'currency')::char(3),
+        (v_b_rec ->> 'payment_count')::int, (v_b_rec ->> 'invoice_count')::int,
+        (v_b_rec ->> 'gross_collected')::numeric, (v_b_rec ->> 'fee_rate')::numeric,
+        (v_b_rec ->> 'ledger_fee_total')::numeric, (v_b_rec ->> 'rounding_adjustment')::numeric,
+        (v_b_rec ->> 'platform_fee')::numeric, (v_b_rec ->> 'net_payable')::numeric,
+        v_b_status, v_b_rec, v_admin_uid, v_b_end + interval '1 hour',
+        CASE WHEN v_b_status = 'settled' THEN v_admin_uid ELSE NULL END,
+        CASE WHEN v_b_status = 'settled' THEN v_b_end + interval '2 hours' ELSE NULL END
+      )
+      ON CONFLICT DO NOTHING;
+
+      INSERT INTO public.settlement_batch_items (
+        id, batch_id, organization_id, payment_id, invoice_id, rails_entry_id,
+        amount, rate, fee_amount, received_at
+      )
+      SELECT
+        v_b_item, v_b_id, v_clinic_id, pay.id, pay.invoice_id, e.id,
+        pay.amount, e.rate, e.fee_amount, pay.received_at
+      FROM public.payments pay
+      JOIN public.rails_entries e ON e.id = v_b_rail AND e.payment_id = pay.id
+      WHERE pay.id = v_b_pay
+        AND EXISTS (SELECT 1 FROM public.settlement_batches sb WHERE sb.id = v_b_id)
+      ON CONFLICT DO NOTHING;
+    END LOOP;
+  END;
+
 END $$;
 
 COMMIT;
