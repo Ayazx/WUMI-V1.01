@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/auth/supabase_provider.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
+import '../../../core/widgets/wumi_logo.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/auth_repository.dart';
 import '../domain/password_policy.dart';
@@ -202,6 +203,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: WumiLogo(height: 56),
+                    ),
+                    SizedBox(height: dimens.lg),
                     Text(
                       l10n.authSetNewPasswordTitle,
                       style: Theme.of(context).textTheme.headlineMedium,
@@ -262,6 +268,16 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       decoration: InputDecoration(
                         labelText: l10n.authConfirmPasswordLabel,
                         prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
+                          tooltip: _obscure
+                              ? l10n.authShowPassword
+                              : l10n.authHidePassword,
+                          onPressed: () =>
+                              setState(() => _obscure = !_obscure),
+                        ),
                       ),
                       validator: (v) => v != _passwordCtrl.text
                           ? l10n.authConfirmPasswordMismatch

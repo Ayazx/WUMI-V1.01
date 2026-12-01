@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/supabase_provider.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
+import '../../../core/widgets/wumi_logo.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/auth_actions_provider.dart';
 import 'widgets/auth_atoms.dart';
@@ -106,6 +107,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: WumiLogo(height: 56),
+                    ),
+                    SizedBox(height: dimens.lg),
                     Text(
                       l10n.authResetTitle,
                       style: Theme.of(context).textTheme.headlineMedium,

@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme_extension.dart';
 import '../../../../core/widgets/priority_chip.dart';
 import '../../../../core/widgets/status_pill.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../analytics/widgets/role_analytics_panel.dart';
 import '../../../appointments/presentation/widgets/appointment_action_row.dart';
 import '../../../appointments/providers/appointment_today_provider.dart';
 import '../../../appointments/providers/patient_appointments_provider.dart'
@@ -46,6 +47,7 @@ class ClinicianWorklistScreen extends ConsumerWidget {
     super.key,
     required this.roleLabel,
     required this.schedulePath,
+    this.roleView = 'doctor',
   });
 
   /// The localized role noun for the Glass-Sky header chip ("Doctor" / "Nurse").
@@ -59,6 +61,9 @@ class ClinicianWorklistScreen extends ConsumerWidget {
   /// reconstruct which one is showing would be a second, drifting answer to a
   /// question the caller already knows.
   final String schedulePath;
+
+  /// Analytics role view passed to `api_get_role_analytics` (`doctor` or `clinic`).
+  final String roleView;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -142,6 +147,14 @@ class ClinicianWorklistScreen extends ConsumerWidget {
                     _TodayPatients(summary: w),
                     SizedBox(height: dimens.md),
                     _OpenOrders(summary: w),
+                  ],
+                  if (selectedOrgId != null) ...[
+                    SizedBox(height: dimens.md),
+                    RoleAnalyticsPanel(
+                      facilityId: selectedOrgId,
+                      roleView: roleView,
+                      silentOnError: true,
+                    ),
                   ],
                 ],
               ),

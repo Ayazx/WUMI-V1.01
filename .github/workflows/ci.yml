@@ -28,6 +28,9 @@ jobs:
 
       - run: flutter pub get
 
+      - name: UI, brand, and privacy rules guardrail
+        run: bash scripts/check_ui_rules.sh
+
       - name: Analyze (fatal infos allowed only via analysis_options)
         run: flutter analyze
 

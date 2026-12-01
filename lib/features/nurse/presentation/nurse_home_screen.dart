@@ -24,6 +24,7 @@ class NurseHomeScreen extends ConsumerWidget {
     return ClinicianWorklistScreen(
       roleLabel: l10n.roleNurse,
       schedulePath: RouteNames.nurseSchedule,
+      roleView: 'clinic',
     );
   }
 }

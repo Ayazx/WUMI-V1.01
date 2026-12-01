@@ -8,6 +8,7 @@ import '../../../core/prefs/wumi_prefs.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../../timeline/domain/timeline_entry.dart';
@@ -82,6 +83,10 @@ class PatientHomeScreen extends ConsumerWidget {
                 // deep-link to the trends hub (Plan 03-05, PAT-03). ADDITIVE —
                 // kept verbatim from Plan 05.
                 const _HomeTrendsSection(),
+
+                // (2c) Longitudinal health insights & privacy pulse (0215).
+                const PatientHealthInsightsCard(silentOnError: true),
+                SizedBox(height: dimens.lg),
 
                 // (3) Quick actions — the wired ones are routed; still-unbuilt
                 // ones keep the "Soon" pill (ENGINEERING.md §2.1).

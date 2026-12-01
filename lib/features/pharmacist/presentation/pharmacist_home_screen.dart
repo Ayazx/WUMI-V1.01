@@ -14,6 +14,7 @@ import '../../../core/widgets/reconnecting_banner.dart';
 import '../../../core/widgets/soon_pill.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../data/pharmacy_inbox_repository.dart';
@@ -342,6 +343,8 @@ class _InboxBody extends StatelessWidget {
         // DF-76 — the Inventory feature is deferred (not excluded, D6-32). An HONEST
         // disabled "Coming later" tile: no tap affordance at all (not a dead tap).
         const _InventoryComingLaterTile(),
+        SizedBox(height: dimens.md),
+        const RoleAnalyticsPanel(roleView: 'pharmacy', silentOnError: true),
       ],
     );
   }

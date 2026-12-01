@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_color_tokens.dart';
 import '../../../core/theme/app_theme_extension.dart';
+import '../../../core/widgets/wumi_logo.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../patient/domain/patient_identity.dart';
 import '../../patient/providers/patient_identity_provider.dart';
@@ -198,11 +199,28 @@ class _HealthCardBody extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // ── Identity zone ────────────────────────────────────────
-                Image.asset(
-                  'assets/brand/wumi-health-primary.png',
-                  height: 40,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Wumi Health',
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsetsDirectional.all(dimens.xs),
+                      decoration: BoxDecoration(
+                        color: AppColorTokens.white.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(dimens.radiusSm),
+                      ),
+                      child: const WumiLogo.mark(height: 28),
+                    ),
+                    SizedBox(width: dimens.sm),
+                    Flexible(
+                      child: Text(
+                        l10n.healthCardTitle,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: onHero,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.4,
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: dimens.lg),
                 if (fullName.isNotEmpty)

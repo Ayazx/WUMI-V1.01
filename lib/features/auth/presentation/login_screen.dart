@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/motion/wumi_motion.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../core/widgets/wumi_logo.dart';
@@ -97,40 +98,83 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final dimens = context.wumiDimens;
+    final colors = context.wumiColors;
+    final scheme = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final busy = ref.watch(authActionsProvider).isLoading;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsetsDirectional.all(dimens.lg),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      // DF-22: a kDebugMode-only long-press on the brand mark
-                      // opens the /debug jump-to-screen backdoor (ENGINEERING.md §9).
-                      // Wrapped in if(kDebugMode) so release builds tree-shake
-                      // the gesture (the route itself is also kDebugMode-gated).
-                      child: GestureDetector(
-                        onLongPress: kDebugMode
-                            ? () => context.push(RouteNames.debugMenu)
-                            : null,
-                        child: const WumiLogo(height: 64),
-                      ),
-                    ),
-                    SizedBox(height: dimens.xl),
-                    Text(
-                      l10n.authWelcomeBack,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    SizedBox(height: dimens.lg),
+      body: DecoratedBox(
+        decoration: reduceMotion
+            ? BoxDecoration(color: scheme.surface)
+            : BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [
+                    colors.accentSoft.withValues(alpha: 0.45),
+                    scheme.surface,
+                    scheme.primaryContainer.withValues(alpha: 0.18),
+                  ],
+                  stops: const [0.0, 0.48, 1.0],
+                ),
+              ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsetsDirectional.all(dimens.lg),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: WumiAnimatedEntrance(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsetsDirectional.symmetric(
+                            horizontal: dimens.md,
+                            vertical: dimens.md,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: reduceMotion
+                                ? null
+                                : LinearGradient(
+                                    begin: AlignmentDirectional.topStart,
+                                    end: AlignmentDirectional.bottomEnd,
+                                    colors: [
+                                      colors.accentSoft.withValues(alpha: 0.72),
+                                      scheme.primaryContainer
+                                          .withValues(alpha: 0.32),
+                                    ],
+                                  ),
+                            color: reduceMotion ? colors.accentSoft : null,
+                            borderRadius:
+                                BorderRadius.circular(dimens.radiusLg),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            // DF-22: a kDebugMode-only long-press on the brand mark
+                            // opens the /debug jump-to-screen backdoor (ENGINEERING.md §9).
+                            // Wrapped in if(kDebugMode) so release builds tree-shake
+                            // the gesture (the route itself is also kDebugMode-gated).
+                            child: GestureDetector(
+                              onLongPress: kDebugMode
+                                  ? () => context.push(RouteNames.debugMenu)
+                                  : null,
+                              child: const WumiLogo(height: 60),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: dimens.lg),
+                        Text(
+                          l10n.authWelcomeBack,
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        SizedBox(height: dimens.lg),
                     TextFormField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
@@ -208,6 +252,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

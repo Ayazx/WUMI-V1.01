@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/outbox/base_version.dart';
 import '../../core/outbox/outbox_entries.dart';
 import '../../core/outbox/outbox_provider.dart';
-import '../patient/providers/patient_identity_provider.dart';
 import '../../core/theme/app_theme_extension.dart';
+import '../../core/widgets/wumi_logo.dart';
 import '../../l10n/app_localizations.dart';
+import '../analytics/widgets/patient_health_insights_card.dart';
+import '../patient/providers/patient_identity_provider.dart';
 
 /// Phase 0 home screen skeleton.
 ///
@@ -39,7 +41,14 @@ class _HomeSkeletonScreenState extends ConsumerState<HomeSkeletonScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.homeTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const WumiLogo.mark(height: 24),
+            SizedBox(width: dimens.sm),
+            Flexible(child: Text(l10n.homeTitle)),
+          ],
+        ),
       ),
       body: Padding(
         padding: EdgeInsetsDirectional.all(dimens.md),
@@ -133,6 +142,8 @@ class _HomeSkeletonScreenState extends ConsumerState<HomeSkeletonScreen> {
                 ),
               ),
             ),
+            SizedBox(height: dimens.md),
+            const PatientHealthInsightsCard(silentOnError: true),
           ],
         ),
       ),

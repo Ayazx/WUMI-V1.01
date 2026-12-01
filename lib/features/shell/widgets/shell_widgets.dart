@@ -8,6 +8,7 @@ import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_color_tokens.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../core/widgets/soon_pill.dart';
+import '../../../core/widgets/wumi_logo.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../patient/providers/patient_identity_provider.dart';
 
@@ -148,11 +149,27 @@ class ShellGlassHeader extends StatelessWidget {
                   spacing: dimens.sm,
                   runSpacing: dimens.sm,
                   children: [
-                    Text(
-                      greeting,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(color: onHero),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColorTokens.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(dimens.radiusSm),
+                          ),
+                          child: const WumiLogo.mark(height: 20),
+                        ),
+                        SizedBox(width: dimens.sm),
+                        Flexible(
+                          child: Text(
+                            greeting,
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleLarge?.copyWith(color: onHero),
+                          ),
+                        ),
+                      ],
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.min,

@@ -17,6 +17,63 @@ class ConsentException implements Exception {
   String toString() => 'ConsentException: $message';
 }
 
+/// Access level for scoped consent grants (migration 0209).
+enum ConsentAccessLevel { readOnly, readWrite }
+
+/// Result payload returned by `api_grant_scoped_consent` / `api_update_consent_scope`.
+class ScopedConsentResult {
+  const ScopedConsentResult({
+    required this.consentId,
+    required this.accessLevel,
+    required this.scope,
+    this.category,
+    this.expiresAt,
+    required this.status,
+  });
+
+  final String consentId;
+  final ConsentAccessLevel accessLevel;
+  final String scope;
+  final String? category;
+  final DateTime? expiresAt;
+  final String status;
+
+  factory ScopedConsentResult.fromJson(Map<String, dynamic> json) =>
+      ScopedConsentResult(
+        consentId: (json['consent_id'] as String?) ?? '',
+        accessLevel: json['access_level'] == 'read_write'
+            ? ConsentAccessLevel.readWrite
+            : ConsentAccessLevel.readOnly,
+        scope: (json['scope'] as String?) ?? 'whole',
+        category: json['category'] as String?,
+        expiresAt: json['expires_at'] is String
+            ? DateTime.tryParse(json['expires_at'] as String)
+            : null,
+        status: (json['status'] as String?) ?? 'active',
+      );
+}
+
+/// Result payload returned by `api_revoke_all_consents`.
+class RevokeAllConsentsResult {
+  const RevokeAllConsentsResult({
+    required this.revokedCount,
+    required this.rejectedCount,
+  });
+
+  final int revokedCount;
+  final int rejectedCount;
+
+  factory RevokeAllConsentsResult.fromJson(Map<String, dynamic> json) =>
+      RevokeAllConsentsResult(
+        revokedCount: (json['revoked'] as num?)?.toInt() ??
+            (json['revoked_count'] as num?)?.toInt() ??
+            0,
+        rejectedCount: (json['rejected'] as num?)?.toInt() ??
+            (json['rejected_count'] as num?)?.toInt() ??
+            0,
+      );
+}
+
 /// Thin wrapper over `public.api_list_my_consents` / `api_grant_consent` /
 /// `api_revoke_consent` / `api_request_consent` (Plan 03 RPCs consumed by this
 /// plan's UI, plus Task 1's `api_list_my_consents`) and Plan 10's
@@ -176,6 +233,105 @@ class ConsentRepository {
     required String errorMessage,
   }) {
     return revokeConsent(consentId: consentId, errorMessage: errorMessage);
+  }
+
+  /// Grants scoped consent (`read_only` or `read_write`) via
+  /// `api_grant_scoped_consent` (migration 0209).
+  Future<ScopedConsentResult> grantScopedConsent({
+    required String patientId,
+    required ConsentGranteeType granteeType,
+    required ConsentAccessLevel accessLevel,
+    String? granteeUserId,
+    String? granteeFacilityId,
+    ConsentScope scope = ConsentScope.whole,
+    ConsentCategory? category,
+    DateTime? expiresAt,
+    required String errorMessage,
+  }) async {
+    try {
+      final result = await _supabase.rpc('api_grant_scoped_consent', params: {
+        'p_patient_id': patientId,
+        'p_grantee_type': _granteeTypeWire(granteeType),
+        'p_access_level': _accessLevelWire(accessLevel),
+        'p_grantee_user_id': granteeUserId,
+        'p_grantee_facility_id': granteeFacilityId,
+        'p_scope': _scopeWire(scope),
+        'p_category': category == null ? null : _categoryWire(category),
+        'p_expires_at': expiresAt?.toIso8601String(),
+      });
+      return ScopedConsentResult.fromJson(_mapResult(result));
+    } on PostgrestException {
+      throw ConsentException(errorMessage);
+    } catch (e) {
+      if (looksOffline(e)) {
+        throw ConsentException(errorMessage);
+      }
+      rethrow;
+    }
+  }
+
+  /// Narrows or widens an active consent grant's access level or expiry via
+  /// `api_update_consent_scope` (migration 0209).
+  Future<ScopedConsentResult> updateConsentScope({
+    required String consentId,
+    ConsentAccessLevel? accessLevel,
+    DateTime? expiresAt,
+    bool clearExpiry = false,
+    required String errorMessage,
+  }) async {
+    try {
+      final result = await _supabase.rpc('api_update_consent_scope', params: {
+        'p_consent_id': consentId,
+        'p_access_level':
+            accessLevel == null ? null : _accessLevelWire(accessLevel),
+        'p_expires_at': expiresAt?.toIso8601String(),
+        'p_clear_expiry': clearExpiry,
+      });
+      return ScopedConsentResult.fromJson(_mapResult(result));
+    } on PostgrestException {
+      throw ConsentException(errorMessage);
+    } catch (e) {
+      if (looksOffline(e)) {
+        throw ConsentException(errorMessage);
+      }
+      rethrow;
+    }
+  }
+
+  /// Immediately revokes all active grants and rejects pending requests for
+  /// [patientId] via `api_revoke_all_consents` (migration 0209).
+  Future<RevokeAllConsentsResult> revokeAllConsents({
+    required String patientId,
+    String? reason,
+    required String errorMessage,
+  }) async {
+    try {
+      final result = await _supabase.rpc('api_revoke_all_consents', params: {
+        'p_patient_id': patientId,
+        'p_reason': reason,
+      });
+      return RevokeAllConsentsResult.fromJson(_mapResult(result));
+    } on PostgrestException {
+      throw ConsentException(errorMessage);
+    } catch (e) {
+      if (looksOffline(e)) {
+        throw ConsentException(errorMessage);
+      }
+      rethrow;
+    }
+  }
+
+  String _accessLevelWire(ConsentAccessLevel level) => switch (level) {
+        ConsentAccessLevel.readOnly => 'read_only',
+        ConsentAccessLevel.readWrite => 'read_write',
+      };
+
+  Map<String, dynamic> _mapResult(Object? raw) {
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) {
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    }
+    return const <String, dynamic>{};
   }
 
   String _granteeTypeWire(ConsentGranteeType type) => switch (type) {

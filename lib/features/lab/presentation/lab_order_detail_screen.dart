@@ -17,6 +17,7 @@ import '../domain/lab_order_detail.dart';
 import '../providers/lab_inbox_provider.dart'
     show labInboxProvider, labInboxRepositoryProvider;
 import '../providers/lab_order_provider.dart';
+import 'widgets/lab_tat_sla_badge.dart';
 
 /// The lab **order detail** — claim → audited reveal → act (LAB-02; UI-SPEC Locked
 /// Composition ②, Treatment **B · Warm Depth**; the reject / on-hold sheets are
@@ -502,6 +503,15 @@ class _AcceptedView extends StatelessWidget {
                   PriorityChip(priority: detail.priority),
                 ],
               ),
+              if (detail.authoredOn != null &&
+                  (detail.priority.name == 'stat' ||
+                      detail.priority.name == 'urgent')) ...[
+                SizedBox(height: dimens.sm),
+                LabTatSlaBadge(
+                  priority: detail.priority.name,
+                  orderedAt: detail.authoredOn!,
+                ),
+              ],
               SizedBox(height: dimens.md),
               // Decrypted clinical reason (🔓) — or the honest "none provided" line.
               Row(

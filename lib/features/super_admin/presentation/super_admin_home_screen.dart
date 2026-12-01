@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
 
@@ -43,6 +44,8 @@ class SuperAdminHomeScreen extends ConsumerWidget {
                   title: l10n.superAdminPrimaryCardTitle,
                   helper: l10n.superAdminPrimaryCardHelper,
                 ),
+                SizedBox(height: dimens.md),
+                const PlatformAnalyticsPanel(silentOnError: true),
                 SizedBox(height: dimens.md),
                 Text(
                   l10n.shellQuickActions,

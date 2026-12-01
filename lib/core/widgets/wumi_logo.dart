@@ -10,6 +10,10 @@ enum WumiLogoVariant {
   /// states. File: `assets/brand/wumi-health-primary.png`.
   primary,
 
+  /// The compact square Wumi brand mark (icon only) for health cards, compact
+  /// nav/shell headers, and tight surfaces. File: `assets/brand/wumi-mark.png`.
+  mark,
+
   /// The primary lockup PLUS "Private Limited" — LEGAL/CORPORATE surfaces only
   /// (letterhead, invoices, consent/PDF exports). NOT the in-app brand.
   /// File: `assets/brand/wumi-health-corporate.png`.
@@ -46,6 +50,13 @@ class WumiLogo extends StatelessWidget {
     this.semanticLabel = 'Wumi Health',
   });
 
+  /// Compact icon-only brand mark for health cards and compact shell/nav headers.
+  const WumiLogo.mark({
+    super.key,
+    this.height = 28,
+    this.semanticLabel = 'Wumi Health',
+  }) : variant = WumiLogoVariant.mark;
+
   /// Rendered height in logical pixels. Width is derived from the asset's aspect
   /// ratio (`BoxFit.contain`), so the mark is never distorted.
   final double height;
@@ -58,6 +69,7 @@ class WumiLogo extends StatelessWidget {
 
   String get _assetPath => switch (variant) {
         WumiLogoVariant.primary => 'assets/brand/wumi-health-primary.png',
+        WumiLogoVariant.mark => 'assets/brand/wumi-mark.png',
         WumiLogoVariant.corporate => 'assets/brand/wumi-health-corporate.png',
       };
 

@@ -13,6 +13,7 @@ import '../../../core/widgets/priority_chip.dart';
 import '../../../core/widgets/reconnecting_banner.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../data/lab_inbox_repository.dart';
@@ -355,6 +356,8 @@ class _InboxBody extends StatelessWidget {
             ),
           ],
         ],
+        SizedBox(height: dimens.md),
+        const RoleAnalyticsPanel(roleView: 'lab', silentOnError: true),
       ],
     );
   }

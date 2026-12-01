@@ -396,6 +396,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       decoration: InputDecoration(
                         labelText: l10n.authConfirmPasswordLabel,
                         prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
+                          tooltip: _obscure
+                              ? l10n.authShowPassword
+                              : l10n.authHidePassword,
+                          onPressed: () =>
+                              setState(() => _obscure = !_obscure),
+                        ),
                       ),
                       validator: (v) => v != _passwordCtrl.text
                           ? l10n.authConfirmPasswordMismatch

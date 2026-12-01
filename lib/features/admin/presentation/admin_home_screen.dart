@@ -6,8 +6,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
+import 'widgets/admin_governance_panels.dart';
 
 /// Admin (clinic/hospital) home dashboard (UI-SPEC 6.1 — staff density).
 ///
@@ -49,6 +51,15 @@ class AdminHomeScreen extends ConsumerWidget {
                   title: l10n.adminPrimaryCardTitle,
                   helper: l10n.adminPrimaryCardHelper,
                 ),
+                SizedBox(height: dimens.md),
+                const RoleAnalyticsPanel(
+                  roleView: 'clinic',
+                  silentOnError: true,
+                ),
+                SizedBox(height: dimens.md),
+                const BreakGlassAuditPanel(silentOnError: true),
+                SizedBox(height: dimens.sm),
+                const SettlementBatchesSummaryCard(silentOnError: true),
                 SizedBox(height: dimens.md),
                 Text(
                   l10n.shellQuickActions,

@@ -22,6 +22,7 @@ class DoctorHomeScreen extends ConsumerWidget {
     return ClinicianWorklistScreen(
       roleLabel: l10n.roleDoctor,
       schedulePath: RouteNames.doctorSchedule,
+      roleView: 'doctor',
     );
   }
 }
