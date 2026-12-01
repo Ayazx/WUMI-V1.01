@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wumi_health/core/outbox/base_version.dart';
 import 'package:wumi_health/core/outbox/outbox_database.dart';
 import 'package:wumi_health/core/outbox/outbox_entries.dart';
 import 'package:wumi_health/core/outbox/outbox_provider.dart';
@@ -475,6 +476,9 @@ void main() {
         addTearDown(container.dispose);
 
         await container.read(consentListProvider.future);
+        container
+            .read(patientBaseVersionProvider.notifier)
+            .setForPatient(_identity.id, 1);
         await container.read(consentListProvider.notifier).grant(
               granteeType: _doctorResult.type,
               granteeUserId: _doctorResult.id,

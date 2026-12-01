@@ -144,6 +144,16 @@ Future<int?> readLivePatientBaseVersion(
 /// The enqueue entry point for the production call sites. Captures the baseline
 /// for [patientId] before the row is written, so the token and the patient it
 /// belongs to travel inside the same encrypted envelope as the payload.
+/// Thrown when an offline patient write is attempted without a synced
+/// `base_version` for that patient.
+class OfflineBaselineMissingException implements Exception {
+  const OfflineBaselineMissingException();
+
+  @override
+  String toString() =>
+      'OfflineBaselineMissingException: Cannot queue offline write without a synced base_version for patient.';
+}
+
 Future<int> enqueuePatientWrite(
   Ref ref, {
   required OutboxDatabase db,
@@ -162,9 +172,7 @@ Future<int> enqueuePatientWrite(
     reader: reader,
   );
   if (!online && patientId.isNotEmpty && baseVersion <= 0) {
-    throw StateError(
-      'Cannot queue offline write without a synced base_version for patient.',
-    );
+    throw const OfflineBaselineMissingException();
   }
   return db.enqueue(
     op: op,
