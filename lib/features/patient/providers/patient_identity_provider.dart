@@ -135,16 +135,24 @@ class PatientIdentityNotifier extends _$PatientIdentityNotifier {
         'p_gender': gender,
         'p_birth_date': birthDate?.toIso8601String().split('T').first,
       });
-      await enqueuePatientWrite(
-            ref,
-            db: ref.read(outboxDatabaseProvider),
-            op: OutboxEligibleOp.identityEdit,
-            idempotencyKey: _generateIdempotencyKey(),
-            operation: 'api_save_patient_identity',
-            payload: payload,
-            patientId: current.identity?.id ?? '',
-            online: isOnline,
-          );
+      try {
+        await enqueuePatientWrite(
+              ref,
+              db: ref.read(outboxDatabaseProvider),
+              op: OutboxEligibleOp.identityEdit,
+              idempotencyKey: _generateIdempotencyKey(),
+              operation: 'api_save_patient_identity',
+              payload: payload,
+              patientId: current.identity?.id ?? '',
+              online: isOnline,
+            );
+      } on OfflineBaselineMissingException {
+        if (!ref.mounted) return;
+        state = AsyncData(
+          current.copyWith(saving: false, saveError: errorMessage),
+        );
+        return;
+      }
       if (!ref.mounted) return;
       state = AsyncData(
         current.copyWith(saving: false, queuedOffline: true),

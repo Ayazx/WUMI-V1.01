@@ -96,11 +96,18 @@ class ProfileNotifier extends _$ProfileNotifier {
     state = AsyncData(current.copyWith(submitting: true, clearActionError: true));
 
     if (!isOnline) {
-      await _enqueue(
-        'api_update_emergency_contact',
-        ProfileRepository.emergencyContactPayload(name: name, phone: phone),
-        online: isOnline,
-      );
+      try {
+        await _enqueue(
+          'api_update_emergency_contact',
+          ProfileRepository.emergencyContactPayload(name: name, phone: phone),
+          online: isOnline,
+        );
+      } on OfflineBaselineMissingException {
+        if (!ref.mounted) return;
+        state = AsyncData(
+            current.copyWith(submitting: false, actionError: errorMessage));
+        return;
+      }
       if (!ref.mounted) return;
       state = AsyncData(current.copyWith(
         // Optimistically reflect the queued values in the loaded profile.

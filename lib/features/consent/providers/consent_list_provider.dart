@@ -153,16 +153,23 @@ class ConsentListNotifier extends _$ConsentListNotifier {
         'p_category': category?.name,
         'p_expires_at': expiresAt?.toIso8601String(),
       });
-      await enqueuePatientWrite(
-            ref,
-            db: ref.read(outboxDatabaseProvider),
-            op: OutboxEligibleOp.consentGrant,
-            idempotencyKey: _generateIdempotencyKey(),
-            operation: 'api_grant_consent',
-            payload: payload,
-            patientId: patientId,
-            online: isOnline,
-          );
+      try {
+        await enqueuePatientWrite(
+              ref,
+              db: ref.read(outboxDatabaseProvider),
+              op: OutboxEligibleOp.consentGrant,
+              idempotencyKey: _generateIdempotencyKey(),
+              operation: 'api_grant_consent',
+              payload: payload,
+              patientId: patientId,
+              online: isOnline,
+            );
+      } on OfflineBaselineMissingException {
+        // Refused, not queued: surface it the same way as a server refusal.
+        if (!ref.mounted) return true;
+        state = AsyncData(current.copyWith(submitting: false, actionError: errorMessage));
+        return true;
+      }
       if (!ref.mounted) return true;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
       return true;
@@ -208,16 +215,22 @@ class ConsentListNotifier extends _$ConsentListNotifier {
     if (!isOnline) {
       final payload = jsonEncode({'p_consent_id': consentId});
       final identityState = await ref.read(patientIdentityProvider.future);
-      await enqueuePatientWrite(
-            ref,
-            db: ref.read(outboxDatabaseProvider),
-            op: OutboxEligibleOp.consentRevoke,
-            idempotencyKey: _generateIdempotencyKey(),
-            operation: 'api_revoke_consent',
-            payload: payload,
-            patientId: identityState.identity?.id ?? '',
-            online: isOnline,
-          );
+      try {
+        await enqueuePatientWrite(
+              ref,
+              db: ref.read(outboxDatabaseProvider),
+              op: OutboxEligibleOp.consentRevoke,
+              idempotencyKey: _generateIdempotencyKey(),
+              operation: 'api_revoke_consent',
+              payload: payload,
+              patientId: identityState.identity?.id ?? '',
+              online: isOnline,
+            );
+      } on OfflineBaselineMissingException {
+        if (!ref.mounted) return true;
+        state = AsyncData(current.copyWith(submitting: false, actionError: errorMessage));
+        return true;
+      }
       if (!ref.mounted) return true;
       state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
       return true;

@@ -109,7 +109,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     state = AsyncData(current.copyWith(submitting: true, clearActionError: true));
 
     if (!isOnline) {
-      await _enqueue('api_add_my_asserted_fact', {
+      await _enqueueOffline('api_add_my_asserted_fact', {
         'p_kind': MedicalInfoRepository.kindWire(kind),
         'p_code_system': codeSystem,
         'p_code_code': codeCode,
@@ -118,9 +118,7 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
             ? null
             : AssertedFact.clinicalStatusToWire(clinicalStatus),
         'p_note': note,
-      }, online: isOnline);
-      if (!ref.mounted) return;
-      state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
+      }, current: current, errorMessage: errorMessage);
       return;
     }
 
@@ -155,16 +153,14 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     state = AsyncData(current.copyWith(submitting: true, clearActionError: true));
 
     if (!isOnline) {
-      await _enqueue('api_update_my_asserted_fact', {
+      await _enqueueOffline('api_update_my_asserted_fact', {
         'p_kind': MedicalInfoRepository.kindWire(kind),
         'p_id': id,
         'p_clinical_status': clinicalStatus == null
             ? null
             : AssertedFact.clinicalStatusToWire(clinicalStatus),
         'p_note': note,
-      }, online: isOnline);
-      if (!ref.mounted) return;
-      state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
+      }, current: current, errorMessage: errorMessage);
       return;
     }
 
@@ -196,12 +192,10 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     state = AsyncData(current.copyWith(submitting: true, clearActionError: true));
 
     if (!isOnline) {
-      await _enqueue('api_delete_my_asserted_fact', {
+      await _enqueueOffline('api_delete_my_asserted_fact', {
         'p_kind': MedicalInfoRepository.kindWire(kind),
         'p_id': id,
-      }, online: isOnline);
-      if (!ref.mounted) return;
-      state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
+      }, current: current, errorMessage: errorMessage);
       return;
     }
 
@@ -218,22 +212,35 @@ class MedicalInfoNotifier extends _$MedicalInfoNotifier {
     }
   }
 
-  Future<void> _enqueue(
+  /// Queues an offline edit and settles the state: `queuedOffline` when the
+  /// row is written, or a visible `actionError` when the write is refused for
+  /// lack of a synced baseline ([OfflineBaselineMissingException]).
+  Future<void> _enqueueOffline(
     String operation,
     Map<String, dynamic> payload, {
-    required bool online,
+    required MedicalInfoState current,
+    required String errorMessage,
   }) async {
     final identityState = await ref.read(patientIdentityProvider.future);
-    await enqueuePatientWrite(
-      ref,
-      db: ref.read(outboxDatabaseProvider),
-      op: OutboxEligibleOp.medicalInfoEdit,
-      idempotencyKey: _generateIdempotencyKey(),
-      operation: operation,
-      payload: jsonEncode(payload),
-      patientId: identityState.identity?.id ?? '',
-      online: online,
-    );
+    try {
+      await enqueuePatientWrite(
+        ref,
+        db: ref.read(outboxDatabaseProvider),
+        op: OutboxEligibleOp.medicalInfoEdit,
+        idempotencyKey: _generateIdempotencyKey(),
+        operation: operation,
+        payload: jsonEncode(payload),
+        patientId: identityState.identity?.id ?? '',
+        online: false,
+      );
+    } on OfflineBaselineMissingException {
+      if (!ref.mounted) return;
+      state = AsyncData(
+          current.copyWith(submitting: false, actionError: errorMessage));
+      return;
+    }
+    if (!ref.mounted) return;
+    state = AsyncData(current.copyWith(submitting: false, queuedOffline: true));
   }
 
   static String _generateIdempotencyKey() {

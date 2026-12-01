@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wumi_health/core/outbox/base_version.dart';
 import 'package:wumi_health/core/outbox/outbox_database.dart';
 import 'package:wumi_health/core/outbox/outbox_entries.dart';
 import 'package:wumi_health/core/outbox/outbox_provider.dart';
@@ -475,6 +476,11 @@ void main() {
         addTearDown(container.dispose);
 
         await container.read(consentListProvider.future);
+        // A device that synced at least once holds a real baseline for this
+        // patient; offline writes are only queued against one (P-05 / R1).
+        container
+            .read(patientBaseVersionProvider.notifier)
+            .setForPatient(_identity.id, 1700000000000000);
         await container.read(consentListProvider.notifier).grant(
               granteeType: _doctorResult.type,
               granteeUserId: _doctorResult.id,
@@ -508,6 +514,43 @@ void main() {
               expiresAt: any(named: 'expiresAt'),
               errorMessage: any(named: 'errorMessage'),
             ));
+      },
+    );
+
+    test(
+      'with NO synced baseline an offline grant is REFUSED visibly — no outbox '
+      'row, submitting cleared, actionError set (never a stuck spinner or an '
+      'uncaught StateError)',
+      () async {
+        final db = OutboxDatabase.forTesting(
+          NativeDatabase.memory(logStatements: false),
+        );
+        addTearDown(db.close);
+
+        final container = ProviderContainer(
+          overrides: [
+            consentRepositoryProvider.overrideWithValue(consentRepo),
+            patientRepositoryProvider.overrideWithValue(patientRepo),
+            outboxDatabaseProvider.overrideWithValue(db),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(consentListProvider.future);
+        final attempted = await container.read(consentListProvider.notifier).grant(
+              granteeType: _doctorResult.type,
+              granteeUserId: _doctorResult.id,
+              scope: ConsentScope.whole,
+              errorMessage: 'refused-offline',
+              isOnline: false,
+            );
+
+        expect(attempted, isTrue);
+        final state = container.read(consentListProvider).value!;
+        expect(state.submitting, isFalse);
+        expect(state.queuedOffline, isFalse);
+        expect(state.actionError, 'refused-offline');
+        expect(await db.select(db.outboxEntries).get(), isEmpty);
       },
     );
   });

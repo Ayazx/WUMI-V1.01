@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,15 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
         return null;
     }
   });
+
+  // R1 cold-offline baselines (`capturePatientBaseVersion`) are persisted in
+  // SharedPreferences and read on EVERY identity/consent load. Without a
+  // registered plugin the channel call never replies inside testWidgets' fake
+  // async zone, so the notifier's build() hangs and pumpAndSettle times out.
+  // A fresh, empty store per test also keeps one test's persisted baseline from
+  // leaking into the next (M-038). Tests that need seeded prefs still call
+  // setMockInitialValues themselves — their setUp/body runs after this one.
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   await testMain();
 }
