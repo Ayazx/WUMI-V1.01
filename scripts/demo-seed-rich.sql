@@ -944,6 +944,142 @@ BEGIN
     )
   ON CONFLICT (id) DO NOTHING;
 
+  -- ── 15. Care Messages (3) & Immunization Passport (3) for Dev Patient (0218) ─
+  -- Folds in scripts/seed_wave6_demo.sql using deterministic UUIDs and natural-key
+  -- NOT EXISTS guards so repeated runs (and combined runs with seed_wave6_demo.sql)
+  -- remain strictly idempotent.
+  DECLARE
+    v_msg1_id uuid := 'de000000-0000-4000-8000-000000001501';
+    v_msg2_id uuid := 'de000000-0000-4000-8000-000000001502';
+    v_msg3_id uuid := 'de000000-0000-4000-8000-000000001503';
+    v_msg1_ts timestamptz := ((v_today - 1)::timestamp + time '10:00') AT TIME ZONE v_tz;
+    v_msg2_ts timestamptz := ((v_today - 1)::timestamp + time '10:35') AT TIME ZONE v_tz;
+    v_msg3_ts timestamptz := ((v_today - 1)::timestamp + time '11:10') AT TIME ZONE v_tz;
+    v_existing_msg uuid;
+  BEGIN
+    -- Message 1: Patient -> Clinic
+    SELECT id INTO v_existing_msg
+    FROM public.care_messages
+    WHERE patient_id = v_primary_pat
+      AND facility_id = v_clinic_id
+      AND sender_user_id = v_patient_uid
+      AND category = 'follow_up'
+      AND body = 'Should I bring my vaccination card to my follow-up visit?'
+      AND reply_to_id IS NULL
+    ORDER BY created_at, id
+    LIMIT 1;
+    IF v_existing_msg IS NOT NULL THEN
+      v_msg1_id := v_existing_msg;
+    ELSE
+      INSERT INTO public.care_messages (
+        id, patient_id, facility_id, sender_user_id, sender_role,
+        category, body, reply_to_id,
+        read_by_patient_at, read_by_facility_at, created_at
+      )
+      VALUES (
+        v_msg1_id, v_primary_pat, v_clinic_id, v_patient_uid, 'patient',
+        'follow_up', 'Should I bring my vaccination card to my follow-up visit?', NULL,
+        v_msg1_ts, v_msg2_ts, v_msg1_ts
+      )
+      ON CONFLICT (id) DO NOTHING;
+    END IF;
+
+    -- Message 2: Doctor -> Patient reply
+    SELECT id INTO v_existing_msg
+    FROM public.care_messages
+    WHERE patient_id = v_primary_pat
+      AND facility_id = v_clinic_id
+      AND sender_user_id = v_doctor_uid
+      AND category = 'follow_up'
+      AND body = 'Yes, please bring your card. We can check it against your clinic record together.'
+      AND reply_to_id IS NOT DISTINCT FROM v_msg1_id
+    ORDER BY created_at, id
+    LIMIT 1;
+    IF v_existing_msg IS NOT NULL THEN
+      v_msg2_id := v_existing_msg;
+    ELSE
+      INSERT INTO public.care_messages (
+        id, patient_id, facility_id, sender_user_id, sender_role,
+        category, body, reply_to_id,
+        read_by_patient_at, read_by_facility_at, created_at
+      )
+      VALUES (
+        v_msg2_id, v_primary_pat, v_clinic_id, v_doctor_uid, 'clinician',
+        'follow_up', 'Yes, please bring your card. We can check it against your clinic record together.', v_msg1_id,
+        v_msg3_ts, v_msg2_ts, v_msg2_ts
+      )
+      ON CONFLICT (id) DO NOTHING;
+    END IF;
+
+    -- Message 3: Patient -> Clinic confirmation
+    IF NOT EXISTS (
+      SELECT 1 FROM public.care_messages
+      WHERE patient_id = v_primary_pat
+        AND facility_id = v_clinic_id
+        AND sender_user_id = v_patient_uid
+        AND category = 'follow_up'
+        AND body = 'Thank you. I found the card and will bring it to the clinic.'
+        AND reply_to_id IS NOT DISTINCT FROM v_msg2_id
+    ) THEN
+      INSERT INTO public.care_messages (
+        id, patient_id, facility_id, sender_user_id, sender_role,
+        category, body, reply_to_id,
+        read_by_patient_at, read_by_facility_at, created_at
+      )
+      VALUES (
+        v_msg3_id, v_primary_pat, v_clinic_id, v_patient_uid, 'patient',
+        'follow_up', 'Thank you. I found the card and will bring it to the clinic.', v_msg2_id,
+        v_msg3_ts, NULL, v_msg3_ts
+      )
+      ON CONFLICT (id) DO NOTHING;
+    END IF;
+
+    -- 3 WHO / EPI immunizations (matches seed_wave6_demo.sql lots & CVX codes)
+    INSERT INTO public.patient_immunizations (
+      id, patient_id, facility_id, recorded_by,
+      vaccine_code, vaccine_name, dose_number, administered_on,
+      lot_number, site, next_due_date, notes, status, created_at, updated_at
+    )
+    SELECT
+      v.id, v_primary_pat, v_clinic_id, v_doctor_uid,
+      v.vaccine_code, v.vaccine_name, v.dose_number, v.administered_on,
+      v.lot_number, v.site, v.next_due_date, v.notes, 'completed',
+      v.recorded_at, v.recorded_at
+    FROM (
+      VALUES
+        (
+          'de000000-0000-4000-8000-000000001511'::uuid,
+          'CVX-08', 'Hepatitis B', 3, v_today - 720,
+          'WUMI-DEMO-HB-03', 'left_deltoid', NULL::date,
+          'Completed 3-dose primary Hepatitis B series.',
+          ((v_today - 12)::timestamp + time '10:00') AT TIME ZONE v_tz
+        ),
+        (
+          'de000000-0000-4000-8000-000000001512'::uuid,
+          'CVX-141', 'Seasonal Influenza', 1, v_today - 351,
+          'WUMI-DEMO-FLU-01', 'right_deltoid', v_today + 14,
+          'Annual influenza booster due within 14 days.',
+          ((v_today - 10)::timestamp + time '11:30') AT TIME ZONE v_tz
+        ),
+        (
+          'de000000-0000-4000-8000-000000001513'::uuid,
+          'CVX-190', 'Typhoid TCV', 1, v_today - 120,
+          'WUMI-DEMO-TCV-01', 'left_deltoid', NULL::date,
+          'WHO/EPI Typhoid Conjugate Vaccine recorded at clinic.',
+          ((v_today - 6)::timestamp + time '15:15') AT TIME ZONE v_tz
+        )
+    ) AS v(id, vaccine_code, vaccine_name, dose_number, administered_on, lot_number, site, next_due_date, notes, recorded_at)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.patient_immunizations pi
+      WHERE pi.patient_id = v_primary_pat
+        AND pi.facility_id = v_clinic_id
+        AND pi.vaccine_code = v.vaccine_code
+        AND pi.dose_number = v.dose_number
+        AND pi.lot_number = v.lot_number
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END;
+
 END $$;
 
 COMMIT;

@@ -11,6 +11,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../care_plans/widgets/care_plans_card.dart';
+import '../../immunizations/widgets/immunization_passport_card.dart';
+import '../../messaging/widgets/care_messages_thread_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../../timeline/domain/timeline_entry.dart';
@@ -98,6 +100,18 @@ class PatientHomeScreen extends ConsumerWidget {
 
                 // (2e) Chronic care plans & longitudinal targets (0217).
                 PatientCarePlansCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2f) Verified Immunization Passport (0218).
+                PatientImmunizationPassportCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2g) Patient <-> Clinic care messaging thread (0218).
+                CareMessagesThreadCard(
                   silentOnError: true,
                   margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
                 ),
