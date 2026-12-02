@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../care_plans/widgets/care_plans_card.dart';
+import '../../certificates/widgets/certificates_wallet_card.dart';
 import '../../immunizations/widgets/immunization_passport_card.dart';
 import '../../messaging/widgets/care_messages_thread_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
@@ -112,6 +113,12 @@ class PatientHomeScreen extends ConsumerWidget {
 
                 // (2g) Patient <-> Clinic care messaging thread (0218).
                 CareMessagesThreadCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2h) Digital Medical Certificates wallet (0219).
+                PatientCertificatesWalletCard(
                   silentOnError: true,
                   margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
                 ),

@@ -1080,6 +1080,59 @@ BEGIN
     ON CONFLICT (id) DO NOTHING;
   END;
 
+  -- ── 16. Digital Medical Certificates (2 for Dev Patient, migration 0219) ──
+  -- Folds in scripts/seed_wave7_demo.sql (1 active Medical Fitness Certificate
+  -- + 1 3-day Sick Leave Certificate for Dev Patient at Wumi Dev Clinic) using
+  -- deterministic UUIDs, valid Crockford Base32 WMC- verification codes, and
+  -- natural-key NOT EXISTS + ON CONFLICT DO NOTHING guards so repeated runs
+  -- (and combined runs with seed_wave7_demo.sql) remain strictly idempotent.
+  INSERT INTO public.medical_certificates (
+    id, verification_code, patient_id, facility_id, encounter_id, issued_by,
+    certificate_type, title, summary_text, clinical_notes,
+    valid_from, valid_until, status, issued_at, created_at, updated_at
+  )
+  SELECT
+    v.id, v.verification_code, v_primary_pat, v_clinic_id, v.encounter_id, v_doctor_uid,
+    v.certificate_type, v.title, v.summary_text, v.clinical_notes,
+    v.valid_from, v.valid_until, 'issued', v.issued_at, v.issued_at, v.issued_at
+  FROM (
+    VALUES
+      (
+        'de000000-0000-4000-8000-000000001601'::uuid,
+        'WMC-7DEM0F01',
+        v_primary_encs[5],
+        'medical_fitness',
+        'Medical fitness for routine duties',
+        'At today''s assessment the patient was fit to resume routine duties.',
+        'Vitals stable (BP 124/79 mmHg); cleared for regular occupational duties.',
+        v_today,
+        NULL::date,
+        ((v_today)::timestamp + time '14:40') AT TIME ZONE v_tz
+      ),
+      (
+        'de000000-0000-4000-8000-000000001602'::uuid,
+        'WMC-7DEM0S02',
+        v_primary_encs[4],
+        'sick_leave',
+        'Three-day medical leave',
+        'The patient was assessed and advised to take three calendar days of medical rest.',
+        'Acute viral upper respiratory illness; advised 3 calendar days rest and hydration.',
+        v_today - 3,
+        v_today - 1,
+        ((v_today - 3)::timestamp + time '14:15') AT TIME ZONE v_tz
+      )
+  ) AS v(id, verification_code, encounter_id, certificate_type, title, summary_text, clinical_notes, valid_from, valid_until, issued_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.medical_certificates mc
+    WHERE mc.patient_id = v_primary_pat
+      AND mc.facility_id = v_clinic_id
+      AND mc.issued_by = v_doctor_uid
+      AND mc.certificate_type = v.certificate_type
+      AND mc.title = v.title
+      AND mc.summary_text = v.summary_text
+  )
+  ON CONFLICT DO NOTHING;
+
 END $$;
 
 COMMIT;
