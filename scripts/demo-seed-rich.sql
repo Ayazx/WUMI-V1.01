@@ -1133,6 +1133,40 @@ BEGIN
   )
   ON CONFLICT DO NOTHING;
 
+  -- ── 17. Family Dependents & Proxy Care (1 child dependent for Dev Patient, migration 0220) ──
+  -- Folds in scripts/seed_wave8_demo.sql using the same natural-key NOT EXISTS
+  -- guard and advisory transaction lock so repeated runs — or combined runs
+  -- with seed_wave8_demo.sql — remain strictly idempotent. Immediately resets
+  -- ROLE and clears request.jwt.claims afterward so the session remains postgres.
+  PERFORM pg_catalog.pg_advisory_xact_lock(220, 1);
+  IF EXISTS (SELECT 1 FROM auth.users AS u WHERE u.id = v_patient_uid)
+     AND NOT EXISTS (
+       SELECT 1 FROM public.patient_relationships AS r
+       JOIN public.patients AS p ON p.id = r.patient_id
+       WHERE r.proxy_user_id = v_patient_uid
+         AND r.relationship = 'child'
+         AND p.given_name = 'Amina'
+         AND p.family_name = 'Patient'
+         AND p.birth_date = DATE '2021-05-14'
+     )
+  THEN
+    SET LOCAL ROLE authenticated;
+    PERFORM set_config(
+      'request.jwt.claims',
+      jsonb_build_object(
+        'sub', v_patient_uid,
+        'role', 'authenticated',
+        'aal', 'aal1'
+      )::text,
+      true
+    );
+    PERFORM public.api_create_dependent_patient(
+      'Amina', 'Patient', 'female', DATE '2021-05-14', 'child'
+    );
+    PERFORM set_config('request.jwt.claims', '', true);
+    RESET ROLE;
+  END IF;
+
 END $$;
 
 COMMIT;

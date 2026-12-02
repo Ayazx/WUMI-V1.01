@@ -12,6 +12,7 @@ import '../../analytics/widgets/patient_health_insights_card.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../care_plans/widgets/care_plans_card.dart';
 import '../../certificates/widgets/certificates_wallet_card.dart';
+import '../../family/widgets/family_care_card.dart';
 import '../../immunizations/widgets/immunization_passport_card.dart';
 import '../../messaging/widgets/care_messages_thread_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
@@ -119,6 +120,12 @@ class PatientHomeScreen extends ConsumerWidget {
 
                 // (2h) Digital Medical Certificates wallet (0219).
                 PatientCertificatesWalletCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2i) Family Dependents & Proxy Care Delegation (0220).
+                FamilyCareCard(
                   silentOnError: true,
                   margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
                 ),
