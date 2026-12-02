@@ -16,6 +16,7 @@ import '../../family/widgets/family_care_card.dart';
 import '../../immunizations/widgets/immunization_passport_card.dart';
 import '../../messaging/widgets/care_messages_thread_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
+import '../../refills/widgets/adherence_and_refills_card.dart';
 import '../../shell/widgets/shell_widgets.dart';
 import '../../timeline/domain/timeline_entry.dart';
 import '../../timeline/providers/timeline_provider.dart';
@@ -126,6 +127,12 @@ class PatientHomeScreen extends ConsumerWidget {
 
                 // (2i) Family Dependents & Proxy Care Delegation (0220).
                 FamilyCareCard(
+                  silentOnError: true,
+                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
+                ),
+
+                // (2j) Medication Adherence & Prescription Refills (0221).
+                AdherenceAndRefillsCard(
                   silentOnError: true,
                   margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
                 ),

@@ -175,7 +175,11 @@ INSERT INTO _gate_allowlist (fn, why) VALUES
   ('api_submit_organization_application',
    'onboarding RPC that creates a brand-new pending organization and inactive facility for the caller (no pre-existing tenant)'),
   ('api_accept_staff_invite',
-   'tenant = v_invite.facility_id derived from the locked active staff_invites row matched by p_invite_code');
+   'tenant = v_invite.facility_id derived from the locked active staff_invites row matched by p_invite_code'),
+  ('api_request_prescription_refill',
+   'patient/proxy-only RPC; tenant = mr.organization_id derived from p_medication_request_id after verifying is_patient_self or is_patient_proxy on patient_root(mr.patient_id)'),
+  ('api_cancel_prescription_refill',
+   'patient/proxy-only RPC; tenant = r.facility_id derived from p_refill_request_id after verifying requested_by = auth.uid() or is_patient_self/is_patient_proxy');
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (b) The assertions

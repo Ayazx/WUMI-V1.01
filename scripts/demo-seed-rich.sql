@@ -1167,6 +1167,86 @@ BEGIN
     RESET ROLE;
   END IF;
 
+  -- ── 18. Medication Adherence & Prescription Refills (migration 0221) ─────
+  -- Folds in scripts/seed_wave9_demo.sql (1 pending prescription refill request
+  -- + 5-day adherence diary: 1 delayed dose 4 days ago + 4 consecutive taken
+  -- doses for a 4-day streak on Dev Patient's active clinic prescription) using
+  -- the same advisory lock and encrypted demo-diary natural-key guard so
+  -- repeated runs — or combined runs with seed_wave9_demo.sql — remain strictly
+  -- idempotent. Immediately clears request.jwt.claims and resets ROLE afterward.
+  DECLARE
+    v_w9_user           uuid;
+    v_w9_rx             uuid;
+    v_w9_request_needed boolean;
+    v_w9_refill_note    CONSTANT text := '3 days remaining before next follow-up visit';
+    v_w9_delayed_note   CONSTANT text := 'Demo diary: I took this dose later than planned.';
+  BEGIN
+    PERFORM pg_catalog.pg_advisory_xact_lock(221, 1);
+
+    SELECT m.id, p.user_id INTO v_w9_rx, v_w9_user
+    FROM public.medication_requests AS m
+    JOIN public.patients AS p ON p.id = m.patient_id
+    WHERE p.id = v_primary_pat
+      AND p.user_id IS NOT NULL
+      AND p.merged_into IS NULL
+      AND m.organization_id = v_clinic_id
+      AND m.status = 'active'
+    ORDER BY EXISTS (
+      SELECT 1 FROM public.prescription_refill_requests AS r
+      WHERE r.medication_request_id = m.id AND r.status = 'requested'
+    ) DESC, m.id
+    LIMIT 1 FOR UPDATE OF m;
+
+    IF FOUND AND NOT EXISTS (
+      SELECT 1 FROM public.medication_adherence_logs AS l
+      WHERE l.patient_id = v_primary_pat
+        AND l.logged_by = v_w9_user
+        AND l.status = 'delayed'
+        AND l.note_cipher IS NOT NULL
+        AND authz.decrypt_phi(l.note_cipher) = v_w9_delayed_note
+    ) THEN
+      SELECT NOT EXISTS (
+        SELECT 1 FROM public.prescription_refill_requests AS r
+        WHERE r.medication_request_id = v_w9_rx
+          AND (
+            r.status = 'requested'
+            OR (
+              r.requested_by = v_w9_user
+              AND r.patient_note_cipher IS NOT NULL
+              AND authz.decrypt_phi(r.patient_note_cipher) = v_w9_refill_note
+            )
+          )
+      ) INTO v_w9_request_needed;
+
+      SET LOCAL ROLE authenticated;
+      PERFORM set_config(
+        'request.jwt.claims',
+        jsonb_build_object(
+          'sub', v_w9_user,
+          'role', 'authenticated',
+          'aal', 'aal1'
+        )::text,
+        true
+      );
+
+      IF v_w9_request_needed THEN
+        PERFORM public.api_request_prescription_refill(v_w9_rx, v_w9_refill_note);
+      END IF;
+
+      PERFORM public.api_log_medication_adherence(
+        v_w9_rx, 'delayed', now() - interval '4 days', v_w9_delayed_note
+      );
+      FOR days_ago IN 0..3 LOOP
+        PERFORM public.api_log_medication_adherence(
+          v_w9_rx, 'taken', now() - days_ago * interval '1 day'
+        );
+      END LOOP;
+
+      PERFORM set_config('request.jwt.claims', '', true);
+      RESET ROLE;
+    END IF;
+  END;
+
 END $$;
 
 COMMIT;
