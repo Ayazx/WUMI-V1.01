@@ -121,7 +121,7 @@ class _WumiHealthAppState extends ConsumerState<WumiHealthApp> {
     // default (Sky Clinical) so the app never shows an unthemed frame.
     final ThemeVariant variant = ref.watch(themeVariantProvider).maybeWhen(
           data: (v) => v,
-          orElse: () => ThemeVariant.skyClinical,
+          orElse: () => ThemeVariant.wumiHealth,
         );
 
     // GoRouter singleton from Riverpod (Plan 04 / app_router.dart).

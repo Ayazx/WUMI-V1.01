@@ -10,7 +10,7 @@ import 'package:wumi_health/core/theme/app_theme_extension.dart';
 /// D3-33 clinical-status + chart-marker token finalization (UI-SPEC §
 /// "Clinical-Status Colors — D3-33 FINALIZATION"; DESIGN-SYSTEM §2.6).
 ///
-/// The clinical hues are THEME-NEUTRAL (identical across all three variants — a
+/// The clinical hues are THEME-NEUTRAL (identical across all variants — a
 /// critical value is never "gold") and vary ONLY by light vs dark surface. Each
 /// status renders as a soft-tinted chip (fg + tint bg) or a chart marker
 /// (shape + hue), never color-only (WCAG 1.4.1). `labAbnormal` is a REAL amber,
@@ -42,7 +42,7 @@ void main() {
   // the reference used for the UI-SPEC dark chip ratios (#0F313B).
   const darkSurface = AppColorTokens.skyDarkSurface;
 
-  group('D3-33 — every clinical-status + chart-marker slot resolves (3×2)', () {
+  group('D3-33 — every clinical-status + chart-marker slot resolves (4×2)', () {
     for (final v in variants) {
       for (final b in Brightness.values) {
         test('WumiColors.fromVariant($v, $b) exposes the full status set', () {
@@ -181,12 +181,12 @@ void main() {
   //
   // `booked` is the ONE brand-semantic pairing in the set — `primary` as a pill
   // FOREGROUND over `accentSoft`. Unlike the clinical hues it is PER-THEME, so
-  // it MUST be measured in all three variants × light+dark; the clinical groups
+  // it MUST be measured in all variants × light+dark; the clinical groups
   // above legitimately measure Sky Clinical only because those hues are
   // theme-neutral. This is the M-042 family — the brand-semantic slots beside
   // the clinical ones are exactly what rotted undetected through three gates.
   // ─────────────────────────────────────────────────────────────────────────
-  group('D7-17 — appointment status hues are AA in ALL 3 themes × light+dark',
+  group('D7-17 — appointment status hues are AA in ALL 4 themes × light+dark',
       () {
     /// What `statusTintBg` paints in dark: the `fg` washed over the theme
     /// `surface` at alpha 0.05 (lib/core/widgets/status_pill.dart).
@@ -203,7 +203,7 @@ void main() {
             : AppColorSchemes.light(v))
         .surface;
 
-    test('booked (primary on accentSoft) ≥ 4.5:1 in all six combinations', () {
+    test('booked (primary on accentSoft) ≥ 4.5:1 in every palette and brightness', () {
       var worst = 99.0;
       var measured = 0;
       for (final v in variants) {
@@ -225,8 +225,8 @@ void main() {
         }
       }
       // A 0-item pass is an UNRUN check (M-025).
-      expect(measured, 6);
-      print('booked worst of six: ${worst.toStringAsFixed(2)}:1');
+      expect(measured, variants.length * Brightness.values.length);
+      print('booked worst across palettes: ${worst.toStringAsFixed(2)}:1');
     });
 
     test('the other six statuses ride clinical slots that are already AA', () {
@@ -262,7 +262,7 @@ void main() {
       // foreground. AppointmentMarker.register puts them INLINE: the label sits
       // on `surface` (AA), and `accentSoft` is only behind the ICON (a graphic,
       // 3.0 floor). Turning them into tinted pills would put the LABEL on
-      // `accentSoft` — measured sub-AA in light in all three themes. This test
+      // `accentSoft` — measured sub-AA in light in the three legacy palettes. This test
       // asserts BOTH halves, so if a token change ever makes the tinted form
       // AA-clean, this guard says so instead of silently keeping a stale
       // rationale.
@@ -288,7 +288,10 @@ void main() {
           print('inline marker $v ${b.name}: label-on-surface '
               '${shipped.toStringAsFixed(2)} / icon-on-tile '
               '${tinted.toStringAsFixed(2)}');
-          if (b == Brightness.light) {
+          if (v == ThemeVariant.wumiHealth) {
+            expect(tinted, greaterThanOrEqualTo(4.5),
+                reason: 'The website palette supports readable text on its subtle accent surface.');
+          } else if (b == Brightness.light) {
             expect(tinted, lessThan(4.5),
                 reason: '$v light: textSecondary on accentSoft is now '
                     '${tinted.toStringAsFixed(2)}:1 — it used to be sub-AA, '

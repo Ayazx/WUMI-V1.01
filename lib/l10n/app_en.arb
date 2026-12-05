@@ -118,7 +118,14 @@
     "description": "Section header for the debug-only theme-variant switcher (DF-15)"
   },
 
-  "themeSkyClinical": "Sky Clinical (default)",
+  "themeWumiHealth": "Clinic Paper / Lagoon Ink",
+  "@themeWumiHealth": { "description": "Native palette paired to the Wumi website in light and dark mode." },
+  "homeCareTeam": "Messages, referrals and care plans",
+  "homeHealthDocuments": "Health insights and documents",
+  "homeFamilyMedicines": "Family care and medicines",
+  "homeRecentOverview": "Recent health records",
+  "@homeRecentOverview": { "description": "Heading clarifying counts refer to the latest loaded timeline entries." },
+  "themeSkyClinical": "Sky Clinical",
   "@themeSkyClinical": {
     "description": "Label for the Sky Clinical theme variant (the default)"
   },
@@ -1140,7 +1147,7 @@
     "description": "Home recent-activity — link to the full Records timeline"
   },
 
-  "homeRecentActivityError": "Couldn't load your recent activity. Open Records to try again.",
+  "homeRecentActivityError": "Couldn't load your recent activity.",
   "@homeRecentActivityError": {
     "description": "Home recent-activity slice — calm inline load-error copy"
   },
@@ -1628,9 +1635,9 @@
     "description": "Lab inbox — On-hold lane header + stat tile (awaiting re-collection)"
   },
 
-  "labInboxNeedsAttention": "{count, plural, =0{Needs attention} =1{Needs attention · 1 STAT} other{Needs attention · {count} STAT}}",
+  "labInboxNeedsAttention": "{count, plural, =0{Needs attention} =1{Needs attention · 1 order} other{Needs attention · {count} orders}}",
   "@labInboxNeedsAttention": {
-    "description": "Lab inbox — pinned triage strip header; count = STAT orders waiting",
+    "description": "Lab inbox — pinned triage strip header; count = urgent and STAT orders waiting",
     "placeholders": { "count": { "type": "int" } }
   },
 
@@ -4587,6 +4594,13 @@
     "description": "Link on the A4c entry offering the CNIC-probe path"
   },
 
+  "timelineProvisional": "Provisional",
+  "@timelineProvisional": { "description": "Unfinalized record when the server supplied no resource status" },
+  "timelineProvisionalStatus": "Provisional · {status}",
+  "@timelineProvisionalStatus": {
+    "description": "Visible and spoken label for an unfinalized resource and its current lifecycle status",
+    "placeholders": { "status": { "type": "String" } }
+  },
   "timelineTitle": "Records",
   "@timelineTitle": {
     "description": "App-bar title of the Records-tab medical timeline (PAT-01)"
@@ -8882,5 +8896,22 @@
   "@overbookRefusedReasonRequired": { "description": "The server's overbook_reason_required refusal" },
 
   "scheduleFreeWindowTapHint": "Opens booking for this time",
-  "@scheduleFreeWindowTapHint": { "description": "Screen-reader HINT on the now-tappable free-window row (DF-116, closed by 07-14). A row that does something has to say so" }
+  "@scheduleFreeWindowTapHint": { "description": "Screen-reader HINT on the now-tappable free-window row (DF-116, closed by 07-14). A row that does something has to say so" },
+  "staffFacility": "Facility",
+  "staffChooseFacility": "Choose a facility",
+  "staffFacilityReadError": "Facility list unavailable.",
+  "staffNetworkOpenIncidents": "Open incidents",
+  "staffNetworkAccessReviews": "Emergency access awaiting review",
+  "staffAuditSummaryUnavailable": "Network audit figures are unavailable.",
+  "staffAuditEventsUnavailable": "Couldn’t load the emergency access reviews.",
+  "staffSettlementUnavailable": "Couldn’t load settlement batches.",
+  "staffNoAuditEvents": "No emergency access events in the last 30 days.",
+  "staffAuditReviewError": "Review could not be saved. Your note is still here.",
+  "staffAuditReviewSaved": "Review recorded.",
+  "staffNoMemberships": "No facility memberships are linked to this account.",
+  "staffMetricUnavailable": "Unavailable",
+  "staffReviewAccessTitle": "Review emergency access",
+  "staffReviewOutcome": "Outcome",
+  "staffReviewNote": "Audit note (at least 10 characters)",
+  "staffReviewSubmit": "Submit review"
 }

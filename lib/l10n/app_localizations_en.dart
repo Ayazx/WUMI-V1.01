@@ -76,7 +76,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get debugMenuThemeTitle => 'Theme Variant';
 
   @override
-  String get themeSkyClinical => 'Sky Clinical (default)';
+  String get themeWumiHealth => 'Clinic Paper / Lagoon Ink';
+
+  @override
+  String get homeCareTeam => 'Messages, referrals and care plans';
+
+  @override
+  String get homeHealthDocuments => 'Health insights and documents';
+
+  @override
+  String get homeFamilyMedicines => 'Family care and medicines';
+
+  @override
+  String get homeRecentOverview => 'Recent health records';
+
+  @override
+  String get themeSkyClinical => 'Sky Clinical';
 
   @override
   String get themeTealNavyGold => 'Teal · Navy · Gold';
@@ -694,8 +709,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRecentActivitySeeAll => 'See all';
 
   @override
-  String get homeRecentActivityError =>
-      'Couldn\'t load your recent activity. Open Records to try again.';
+  String get homeRecentActivityError => 'Couldn\'t load your recent activity.';
 
   @override
   String get homeRecentActivityEmptyBody =>
@@ -1019,8 +1033,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Needs attention · $count STAT',
-      one: 'Needs attention · 1 STAT',
+      other: 'Needs attention · $count orders',
+      one: 'Needs attention · 1 order',
       zero: 'Needs attention',
     );
     return '$_temp0';
@@ -2981,6 +2995,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get claimNoAccountYet => 'Don\'t have a claim code?';
+
+  @override
+  String get timelineProvisional => 'Provisional';
+
+  @override
+  String timelineProvisionalStatus(String status) {
+    return 'Provisional · $status';
+  }
 
   @override
   String get timelineTitle => 'Records';
@@ -6755,4 +6777,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scheduleFreeWindowTapHint => 'Opens booking for this time';
+
+  @override
+  String get staffFacility => 'Facility';
+
+  @override
+  String get staffChooseFacility => 'Choose a facility';
+
+  @override
+  String get staffFacilityReadError => 'Facility list unavailable.';
+
+  @override
+  String get staffNetworkOpenIncidents => 'Open incidents';
+
+  @override
+  String get staffNetworkAccessReviews => 'Emergency access awaiting review';
+
+  @override
+  String get staffAuditSummaryUnavailable =>
+      'Network audit figures are unavailable.';
+
+  @override
+  String get staffAuditEventsUnavailable =>
+      'Couldn’t load the emergency access reviews.';
+
+  @override
+  String get staffSettlementUnavailable => 'Couldn’t load settlement batches.';
+
+  @override
+  String get staffNoAuditEvents =>
+      'No emergency access events in the last 30 days.';
+
+  @override
+  String get staffAuditReviewError =>
+      'Review could not be saved. Your note is still here.';
+
+  @override
+  String get staffAuditReviewSaved => 'Review recorded.';
+
+  @override
+  String get staffNoMemberships =>
+      'No facility memberships are linked to this account.';
+
+  @override
+  String get staffMetricUnavailable => 'Unavailable';
+
+  @override
+  String get staffReviewAccessTitle => 'Review emergency access';
+
+  @override
+  String get staffReviewOutcome => 'Outcome';
+
+  @override
+  String get staffReviewNote => 'Audit note (at least 10 characters)';
+
+  @override
+  String get staffReviewSubmit => 'Submit review';
 }

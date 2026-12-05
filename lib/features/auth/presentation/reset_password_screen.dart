@@ -149,7 +149,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       // session lingers on the device (best-effort).
       if (supabase.auth.currentSession != null) {
         try {
-          await supabase.auth.signOut();
+          await repo.signOut();
         } catch (_) {
           // Swallow — the screen already shows the generic error.
         }

@@ -74,6 +74,17 @@ void main() {
       ]);
     });
 
+    test('a failed key purge still clears rows, tokens and notifications', () async {
+      final service = LocalPurgeService(
+        outbox: outbox,
+        secureStorage: secureStorage,
+        deleteAesKey: () async { throw StateError('injected storage failure'); },
+        clearNotifications: () async { callLog.add('cancelNotifications'); },
+      );
+      await expectLater(service.purge(), throwsStateError);
+      expect(callLog, ['clearOutbox', 'deleteAll', 'cancelNotifications']);
+    });
+
     test('ColumnCipher.deleteKeyOnLogout is called before deleteAll', () async {
       await purge.purge();
 
@@ -161,6 +172,13 @@ void main() {
         () => purge.purge(),
         () => auth.signOut(),
       ]);
+    });
+
+    test('a purge failure still ends the session, and reports the failure', () async {
+      when(() => purge.purge()).thenThrow(StateError('injected'));
+      when(() => auth.signOut()).thenAnswer((_) async {});
+      await expectLater(repo.signOut(), throwsStateError);
+      verifyInOrder([() => purge.purge(), () => auth.signOut()]);
     });
 
     test('signOut is called last and is swallowed if it throws (offline)',

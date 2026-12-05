@@ -247,6 +247,23 @@ flutter:
   # rendered only via the WumiLogo widget; never recolored or substituted).
   assets:
     - assets/brand/
+    - assets/fonts/Geist-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/Figtree-OFL.txt
+    - assets/fonts/NotoSans-OFL.txt
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree.ttf
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans.ttf
 
 # Patrol E2E harness config (DF-40 / Plan 02-08). Read by patrol_cli when
 # running `patrol test`. android.package_name is the DEV-FLAVOR applicationId

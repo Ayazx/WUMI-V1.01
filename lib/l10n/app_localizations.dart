@@ -220,10 +220,40 @@ abstract class AppLocalizations {
   /// **'Theme Variant'**
   String get debugMenuThemeTitle;
 
+  /// Native palette paired to the Wumi website in light and dark mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic Paper / Lagoon Ink'**
+  String get themeWumiHealth;
+
+  /// No description provided for @homeCareTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages, referrals and care plans'**
+  String get homeCareTeam;
+
+  /// No description provided for @homeHealthDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Health insights and documents'**
+  String get homeHealthDocuments;
+
+  /// No description provided for @homeFamilyMedicines.
+  ///
+  /// In en, this message translates to:
+  /// **'Family care and medicines'**
+  String get homeFamilyMedicines;
+
+  /// Heading clarifying counts refer to the latest loaded timeline entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent health records'**
+  String get homeRecentOverview;
+
   /// Label for the Sky Clinical theme variant (the default)
   ///
   /// In en, this message translates to:
-  /// **'Sky Clinical (default)'**
+  /// **'Sky Clinical'**
   String get themeSkyClinical;
 
   /// Label for the Teal · Navy · Gold theme variant
@@ -1369,7 +1399,7 @@ abstract class AppLocalizations {
   /// Home recent-activity slice — calm inline load-error copy
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t load your recent activity. Open Records to try again.'**
+  /// **'Couldn\'t load your recent activity.'**
   String get homeRecentActivityError;
 
   /// Home recent-activity slice — fresh-account mini-empty body
@@ -1948,10 +1978,10 @@ abstract class AppLocalizations {
   /// **'On hold'**
   String get labInboxLaneOnHold;
 
-  /// Lab inbox — pinned triage strip header; count = STAT orders waiting
+  /// Lab inbox — pinned triage strip header; count = urgent and STAT orders waiting
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Needs attention} =1{Needs attention · 1 STAT} other{Needs attention · {count} STAT}}'**
+  /// **'{count, plural, =0{Needs attention} =1{Needs attention · 1 order} other{Needs attention · {count} orders}}'**
   String labInboxNeedsAttention(int count);
 
   /// Lab inbox — the buffered realtime 'N new orders' pill (D5-30)
@@ -5391,6 +5421,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t have a claim code?'**
   String get claimNoAccountYet;
+
+  /// Unfinalized record when the server supplied no resource status
+  ///
+  /// In en, this message translates to:
+  /// **'Provisional'**
+  String get timelineProvisional;
+
+  /// Visible and spoken label for an unfinalized resource and its current lifecycle status
+  ///
+  /// In en, this message translates to:
+  /// **'Provisional · {status}'**
+  String timelineProvisionalStatus(String status);
 
   /// App-bar title of the Records-tab medical timeline (PAT-01)
   ///
@@ -11721,6 +11763,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Opens booking for this time'**
   String get scheduleFreeWindowTapHint;
+
+  /// No description provided for @staffFacility.
+  ///
+  /// In en, this message translates to:
+  /// **'Facility'**
+  String get staffFacility;
+
+  /// No description provided for @staffChooseFacility.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a facility'**
+  String get staffChooseFacility;
+
+  /// No description provided for @staffFacilityReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Facility list unavailable.'**
+  String get staffFacilityReadError;
+
+  /// No description provided for @staffNetworkOpenIncidents.
+  ///
+  /// In en, this message translates to:
+  /// **'Open incidents'**
+  String get staffNetworkOpenIncidents;
+
+  /// No description provided for @staffNetworkAccessReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency access awaiting review'**
+  String get staffNetworkAccessReviews;
+
+  /// No description provided for @staffAuditSummaryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Network audit figures are unavailable.'**
+  String get staffAuditSummaryUnavailable;
+
+  /// No description provided for @staffAuditEventsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the emergency access reviews.'**
+  String get staffAuditEventsUnavailable;
+
+  /// No description provided for @staffSettlementUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load settlement batches.'**
+  String get staffSettlementUnavailable;
+
+  /// No description provided for @staffNoAuditEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No emergency access events in the last 30 days.'**
+  String get staffNoAuditEvents;
+
+  /// No description provided for @staffAuditReviewError.
+  ///
+  /// In en, this message translates to:
+  /// **'Review could not be saved. Your note is still here.'**
+  String get staffAuditReviewError;
+
+  /// No description provided for @staffAuditReviewSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recorded.'**
+  String get staffAuditReviewSaved;
+
+  /// No description provided for @staffNoMemberships.
+  ///
+  /// In en, this message translates to:
+  /// **'No facility memberships are linked to this account.'**
+  String get staffNoMemberships;
+
+  /// No description provided for @staffMetricUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get staffMetricUnavailable;
+
+  /// No description provided for @staffReviewAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review emergency access'**
+  String get staffReviewAccessTitle;
+
+  /// No description provided for @staffReviewOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome'**
+  String get staffReviewOutcome;
+
+  /// No description provided for @staffReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit note (at least 10 characters)'**
+  String get staffReviewNote;
+
+  /// No description provided for @staffReviewSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review'**
+  String get staffReviewSubmit;
 }
 
 class _AppLocalizationsDelegate

@@ -3,6 +3,10 @@
 /// `20261202000219_medical_certificates.sql`.
 library;
 
+import '../appointments/domain/appointment_time_format.dart';
+
+enum CertificateValidity { active, upcoming, expired, revoked }
+
 /// Clinical category of an issued medical certificate.
 enum CertificateType {
   sickLeave('sick_leave', 'Sick leave'),
@@ -125,8 +129,22 @@ class MedicalCertificate {
   final String? revocationReason;
   final bool isExpired;
 
-  /// True when the certificate is issued and not expired.
-  bool get isActive => status.isIssued && !isExpired;
+  /// Evaluates the inclusive SQL DATE window on the clinic calendar.
+  CertificateValidity validityAt(DateTime instant) {
+    if (isRevoked) return CertificateValidity.revoked;
+    final day = AppointmentTimeFormat.dayKey(instant, 'Asia/Karachi');
+    final end = validUntil;
+    final endDate = end == null ? null : DateTime.utc(end.year, end.month, end.day);
+    if (isExpired || (endDate != null && day.isAfter(endDate))) {
+      return CertificateValidity.expired;
+    }
+    final start = DateTime.utc(validFrom.year, validFrom.month, validFrom.day);
+    return day.isBefore(start)
+        ? CertificateValidity.upcoming
+        : CertificateValidity.active;
+  }
+
+  bool get isActive => validityAt(DateTime.now()) == CertificateValidity.active;
 
   /// True when the certificate has been revoked.
   bool get isRevoked => status.isRevoked;

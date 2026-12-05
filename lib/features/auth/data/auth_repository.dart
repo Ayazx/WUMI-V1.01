@@ -1,10 +1,11 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/auth/local_purge_service.dart';
 import '../../../core/auth/supabase_provider.dart';
 import '../../../core/outbox/outbox_provider.dart';
+import '../../../core/notifications/notification_service.dart';
 
 part 'auth_repository.g.dart';
 
@@ -229,9 +230,9 @@ class AuthRepository {
         'user_id': userId,
         'privacy_notice_version': kPrivacyNoticeVersion,
       });
-    } catch (e) {
+    } catch (_) {
       // Never block auth on a consent-write hiccup; it can be retried on login.
-      debugPrint('[auth] PDPB consent insert deferred: $e');
+      if (kDebugMode) debugPrint('[auth] PDPB consent insert deferred');
     }
   }
 
@@ -242,11 +243,11 @@ class AuthRepository {
   Future<void> resetPasswordForEmail(String email) async {
     try {
       await _auth.resetPasswordForEmail(email);
-    } catch (e) {
+    } catch (_) {
       // Swallow so the response is indistinguishable for existent vs
       // non-existent emails (enumeration-safe). GoTrue's own per-IP throttle
       // is the hard limiter.
-      debugPrint('[auth] resetPasswordForEmail (generic response): $e');
+      if (kDebugMode) debugPrint('[auth] Reset request returned a generic response');
     }
   }
 
@@ -291,12 +292,14 @@ class AuthRepository {
   /// WumiPrefs (theme/session mode, SharedPreferences) are intentionally NOT
   /// cleared (DF-01) — they are not in secure storage.
   Future<void> signOut() async {
-    await _purgeService.purge();
     try {
-      await _auth.signOut();
-    } catch (_) {
-      // Swallow: the device is already cleared (step 1). The server session
-      // expires naturally. Re-throwing would leave the user half-logged-out.
+      await _purgeService.purge();
+    } finally {
+      try {
+        await _auth.signOut();
+      } catch (_) {
+        // GoTrue drops the local session before attempting network revocation.
+      }
     }
   }
 }
@@ -309,6 +312,10 @@ AuthRepository authRepository(Ref ref) {
   final outbox = ref.watch(outboxDatabaseProvider);
   return AuthRepository(
     supabase: supabase,
-    purgeService: LocalPurgeService(outbox: outbox),
+    purgeService: LocalPurgeService(
+      outbox: outbox,
+      closeForLogout: outbox.closeForLogout,
+      clearNotifications: ref.read(notificationServiceProvider).clearForSignOut,
+    ),
   );
 }

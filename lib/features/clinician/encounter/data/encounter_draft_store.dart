@@ -22,21 +22,25 @@ import '../domain/encounter_draft.dart';
 /// zero extra wiring. [purgeAll] is the explicit hook (used by a targeted purge /
 /// the logout-purge test); the shared-namespace `deleteAll()` is the belt.
 class EncounterDraftStore {
-  EncounterDraftStore({FlutterSecureStorage? storage})
+  EncounterDraftStore({required this.ownerId, required this.currentOwner, FlutterSecureStorage? storage})
       : _storage = storage ??
             const FlutterSecureStorage(aOptions: AndroidOptions());
 
   final FlutterSecureStorage _storage;
+  final String? ownerId;
+  final String? Function() currentOwner;
+  bool get _active => ownerId != null && ownerId == currentOwner();
 
   /// The namespaced key prefix — every encounter draft key starts with this so
   /// [purgeAll] can find them, and so `deleteAll()` on logout wipes them too.
   static const String keyPrefix = 'wumi_encounter_draft_';
 
   String _key(String patientId, String? encounterId) =>
-      '$keyPrefix${patientId}_${encounterId ?? 'new'}';
+      '$keyPrefix${ownerId}_${patientId}_${encounterId ?? 'new'}';
 
   /// Serializes [draft] to an encrypted secure-storage blob.
   Future<void> save(EncounterDraft draft) async {
+    if (!_active) throw StateError('Encounter draft account changed');
     await _storage.write(
       key: _key(draft.patientId, draft.encounterId),
       value: jsonEncode(draft.toJson()),
@@ -46,8 +50,9 @@ class EncounterDraftStore {
   /// Loads a saved draft for [patientId] + [encounterId] (null → the `new`
   /// fast-path key), or null if none / on a corrupt blob (never throws into the UI).
   Future<EncounterDraft?> load(String patientId, String? encounterId) async {
+    if (!_active) return null;
     final raw = await _storage.read(key: _key(patientId, encounterId));
-    if (raw == null) return null;
+    if (!_active || raw == null) return null;
     try {
       return EncounterDraft.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
@@ -57,6 +62,7 @@ class EncounterDraftStore {
 
   /// Clears the saved draft for one encounter (after finalize or discard).
   Future<void> clear(String patientId, String? encounterId) async {
+    if (!_active) return;
     await _storage.delete(key: _key(patientId, encounterId));
   }
 

@@ -16,6 +16,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
+import '../../shell/widgets/staff_task_tile.dart';
+import '../../clinician/orders/domain/service_order.dart' show OrderPriority;
 import '../data/lab_inbox_repository.dart';
 import '../domain/lab_inbox.dart';
 import '../providers/lab_inbox_provider.dart';
@@ -276,6 +278,7 @@ class _InboxBody extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final dimens = context.wumiDimens;
 
+    final routine = inbox.available.where((row) => row.priority == OrderPriority.routine).toList();
     return ListView(
       controller: controller,
       // AlwaysScrollable so pull-to-refresh fires even on a short list (M-029).
@@ -300,10 +303,11 @@ class _InboxBody extends StatelessWidget {
         if (inbox.isEmpty)
           const _LabInboxEmpty()
         else ...[
-          InboxLane<LabOrderRow>(
+          if (routine.isNotEmpty)
+            InboxLane<LabOrderRow>(
             label: l10n.labInboxLaneAvailable,
             icon: Symbols.inbox,
-            rows: inbox.available,
+            rows: routine,
             emptyText: l10n.labInboxEmptyTitle,
             rowBuilder: (row) => _InboxRow(
               row: row,
@@ -356,6 +360,12 @@ class _InboxBody extends StatelessWidget {
             ),
           ],
         ],
+        SizedBox(height: dimens.md),
+        StaffTaskTile(
+          icon: Symbols.lab_profile,
+          label: l10n.navResults,
+          onTap: () => context.go(RouteNames.labResults),
+        ),
         SizedBox(height: dimens.md),
         const RoleAnalyticsPanel(roleView: 'lab', silentOnError: true),
       ],
@@ -493,7 +503,7 @@ class _NeedsAttention extends StatelessWidget {
     // 0.14-wash branch). What stays here is the only per-feature part: WHICH
     // rows, and what their trailing action is.
     return NeedsAttentionStrip(
-      title: l10n.labInboxNeedsAttention(inbox.statWaitingCount),
+      title: l10n.labInboxNeedsAttention(rows.length),
       rows: [
         for (final row in rows)
           _InboxRow(

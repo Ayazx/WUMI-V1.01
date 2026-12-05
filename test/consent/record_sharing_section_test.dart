@@ -1,3 +1,4 @@
+import 'package:wumi_health/core/auth/account_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,11 @@ import 'package:wumi_health/l10n/app_localizations.dart';
 // and the STEP-UP-gated posture change (the change routes through the AUTH-07
 // password prompt BEFORE the RPC — never a bare RPC call). The repository is
 // mocked (mocktail) so no live Supabase is hit; the RLS deny is the real boundary.
+
+class _FixtureActor extends LocalAccountId {
+  @override
+  String? build() => 'first';
+}
 
 class _MockRepo extends Mock implements RecordSharingRepository {}
 
@@ -37,7 +43,8 @@ void main() {
   });
 
   Widget app() => ProviderScope(
-        overrides: [recordSharingRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+        localAccountIdProvider.overrideWith(_FixtureActor.new),recordSharingRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           theme: AppTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

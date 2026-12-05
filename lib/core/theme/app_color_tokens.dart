@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Single source of truth for all `Color` hex literals.
 ///
-/// Only this file may contain `Color(0xFF…)` literals (D-08). Three-theme
-/// system: Sky Clinical (default), Teal·Navy·Gold, Cyan·Peach (D-57 LOCKED).
+/// Only this file may contain `Color(0xFF…)` literals (D-08). Theme tokens for the native variants and the website-aligned default.
 ///
 /// DO NOT IMPORT `Color(0xFF…)` INTO ANY OTHER FILE — access tokens through
 /// [AppTheme.forVariant] or `Theme.of(context)` extensions (`context.wumiColors`,
@@ -16,13 +15,13 @@ import 'package:flutter/material.dart';
 ///
 /// Decisions: D-05, D-06, D-08, D-09, D-57 (theme foundation), DF-15.
 
-/// The three user-selectable app themes (D-57 LOCKED).
+/// The user-selectable app themes.
 ///
-/// Exactly three values. [skyClinical] is the default. Selected at runtime by
+/// [wumiHealth] is the default for new preferences. Selected at runtime by
 /// `themeVariantProvider` (persisted via WumiPrefs/SharedPreferences),
 /// orthogonal to light/dark (`themeModeProvider`).
 enum ThemeVariant {
-  /// Sky-teal on pale sky-white + pastel-cyan accent — airy, calm. DEFAULT.
+  /// Sky-teal on pale sky-white + pastel-cyan accent.
   skyClinical,
 
   /// Navy chrome + teal actions + gold accent — institutional, authoritative.
@@ -30,6 +29,9 @@ enum ThemeVariant {
 
   /// Cool cyan base + warm peach accent — fresh, modern, human.
   cyanPeach,
+
+  /// Website Sky in light mode and Lagoon Ink in dark mode.
+  wumiHealth,
 }
 
 /// Flat palette of `Color` constants for all three themes × {light, dark}.
@@ -39,6 +41,31 @@ enum ThemeVariant {
 /// `abstract final class`; comment sections group them instead). Shared
 /// semantic tokens (`errorRed`, `successGreen`, `white`) have no prefix.
 abstract final class AppColorTokens {
+  // Wumi website and workstation identity, paired by system brightness.
+  static const paperBackground = Color(0xFFF2FAFC);
+  static const paperSurface = Color(0xFFFFFFFF);
+  static const paperInk = Color(0xFF12313A);
+  static const paperMuted = Color(0xFF48656C);
+  static const paperAccent = Color(0xFF0A6F6D);
+  static const paperTint = Color(0xFFE7F1F0);
+  static const paperBorder = Color(0x2B12313A);
+  static const websiteFocusLight = Color(0xFF0D5C70);
+  static const websiteFocusDark = Color(0xFF00CEC9);
+  static const websiteLightControl = Color(0xFF71878C);
+  static const websiteDarkControl = Color(0xFF778A86);
+  static const websiteLightDisabled = Color(0xFFDFE9EB);
+  static const websiteDarkDisabled = Color(0xFF263034);
+  static const websiteDangerLight = Color(0xFFA5151D);
+  static const websiteDangerDark = Color(0xFFFF8286);
+  static const lagoonBackground = Color(0xFF0B0D0E);
+  static const lagoonSurface = Color(0xFF121517);
+  static const lagoonInk = Color(0xFFF4F8F5);
+  static const lagoonMuted = Color(0xFF93A8A0);
+  static const lagoonAccent = Color(0xFFC7FF2E);
+  static const lagoonOnAccent = Color(0xFF0A0C05);
+  static const lagoonTint = Color(0xFF102D2C);
+  static const lagoonBorder = Color(0x2BD3EEEA);
+
   // ── Sky Clinical — light (DESIGN-SYSTEM §2.1) ────────────────────────
   /// Primary — CTAs, app bar, active nav, links, focus. White-on this ≈ 5:1.
   static const skyPrimary = Color(0xFF126E84);

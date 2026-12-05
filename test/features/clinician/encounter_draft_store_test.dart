@@ -55,9 +55,22 @@ void main() {
     note: 'confidential note',
   );
 
+  test('a second author cannot restore the first author’s draft for the same visit', () async {
+    String? actor = 'first';
+    final first = EncounterDraftStore(ownerId: actor, currentOwner: () => actor, storage: storage);
+    await first.save(draft);
+    actor = 'second';
+    final second = EncounterDraftStore(ownerId: actor, currentOwner: () => actor, storage: storage);
+    expect(await second.load(draft.patientId, null), isNull);
+    expect(await first.load(draft.patientId, null), isNull);
+    await expectLater(first.save(draft), throwsStateError);
+    actor = 'first';
+    expect((await first.load(draft.patientId, null))?.note, draft.note);
+  });
+
   test('the draft round-trips through secure storage (encrypted-at-rest, survives backgrounding)',
       () async {
-    final store = EncounterDraftStore(storage: storage);
+    final store = EncounterDraftStore(ownerId: 'author', currentOwner: () => 'author', storage: storage);
 
     await store.save(draft);
     // The write went to flutter_secure_storage (never SharedPreferences/drift).
@@ -73,7 +86,7 @@ void main() {
 
   test('logging out PURGES the encounter draft (LocalPurgeService.purge → gone)',
       () async {
-    final store = EncounterDraftStore(storage: storage);
+    final store = EncounterDraftStore(ownerId: 'author', currentOwner: () => 'author', storage: storage);
     await store.save(draft);
     expect(await store.load('patient-1', null), isNotNull);
 

@@ -97,7 +97,8 @@ class AuthButtonSpinner extends StatelessWidget {
       height: 22,
       child: CircularProgressIndicator(
         strokeWidth: 2.5,
-        color: Theme.of(context).colorScheme.onPrimary,
+        color: DefaultTextStyle.of(context).style.color ??
+            Theme.of(context).colorScheme.onPrimary,
       ),
     );
   }

@@ -4,7 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/auth/active_facility_provider.dart';
 import '../../../../core/theme/app_theme_extension.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../data/admin_governance_repository.dart';
+import '../../../analytics/analytics_providers.dart';
 
 /// Compact break-glass governance panel for facility admins (migration 0210).
 class BreakGlassAuditPanel extends ConsumerWidget {
@@ -26,10 +28,31 @@ class BreakGlassAuditPanel extends ConsumerWidget {
     final async = ref.watch(adminBreakGlassEventsProvider(resolvedId));
 
     return async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
+      loading: () => silentOnError
+          ? const SizedBox.shrink()
+          : const LinearProgressIndicator(),
+      error: (_, __) => silentOnError
+          ? const SizedBox.shrink()
+          : ListTile(
+              title: Text(
+                AppLocalizations.of(context)!.staffAuditEventsUnavailable,
+              ),
+              trailing: TextButton(
+                onPressed: () =>
+                    ref.invalidate(adminBreakGlassEventsProvider(resolvedId)),
+                child: Text(AppLocalizations.of(context)!.worklistRetry),
+              ),
+            ),
       data: (page) {
-        if (page.events.isEmpty) return const SizedBox.shrink();
+        if (page.events.isEmpty) {
+          return silentOnError
+              ? const SizedBox.shrink()
+              : Text(AppLocalizations.of(context)!.staffNoAuditEvents);
+        }
+        final pending = page.events.where((event) => event.isPendingReview);
+        final history = page.events.where((event) => !event.isPendingReview);
+        final visibleEvents = [...pending, ...history.take(3)];
+
         final scheme = Theme.of(context).colorScheme;
         final wumi = Theme.of(context).extension<WumiColors>();
         final dimens =
@@ -62,7 +85,7 @@ class BreakGlassAuditPanel extends ConsumerWidget {
                   ],
                 ),
                 SizedBox(height: dimens.sm),
-                for (final ev in page.events.take(3)) ...[
+                for (final ev in visibleEvents) ...[
                   Row(
                     children: [
                       Expanded(
@@ -77,11 +100,10 @@ class BreakGlassAuditPanel extends ConsumerWidget {
                               ev.reason,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: wumi?.textSecondary ??
+                                    color:
+                                        wumi?.textSecondary ??
                                         scheme.onSurfaceVariant,
                                   ),
                             ),
@@ -92,7 +114,6 @@ class BreakGlassAuditPanel extends ConsumerWidget {
                         TextButton(
                           onPressed: () => _openReviewDialog(
                             context,
-                            ref,
                             facilityId: resolvedId,
                             event: ev,
                           ),
@@ -101,10 +122,10 @@ class BreakGlassAuditPanel extends ConsumerWidget {
                       else
                         Text(
                           ev.review!.outcome,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: wumi?.labNormal ?? scheme.primary,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: wumi?.labNormal ?? scheme.primary,
+                              ),
                         ),
                     ],
                   ),
@@ -119,73 +140,21 @@ class BreakGlassAuditPanel extends ConsumerWidget {
   }
 
   Future<void> _openReviewDialog(
-    BuildContext context,
-    WidgetRef ref, {
+    BuildContext context, {
     required String facilityId,
     required BreakGlassEventItem event,
   }) async {
-    final noteCtrl = TextEditingController();
-    var outcome = BreakGlassReviewOutcome.justified;
-    final confirmed = await showDialog<bool>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('Review break-glass event'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<BreakGlassReviewOutcome>(
-                initialValue: outcome,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Outcome'),
-                items: [
-                  for (final o in BreakGlassReviewOutcome.values)
-                    DropdownMenuItem(value: o, child: Text(o.label)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => outcome = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteCtrl,
-                minLines: 2,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Audit note (min 10 chars)',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: const Text('Submit'),
-            ),
-          ],
-        ),
-      ),
+      barrierDismissible: false,
+      builder: (_) => _ReviewEventDialog(event: event, facilityId: facilityId),
     );
-    if (confirmed != true) {
-      noteCtrl.dispose();
-      return;
-    }
-    try {
-      await ref.read(adminGovernanceRepositoryProvider).reviewBreakGlass(
-            grantId: event.grantId,
-            facilityId: facilityId,
-            outcome: outcome,
-            note: noteCtrl.text,
-          );
-      ref.invalidate(adminBreakGlassEventsProvider(facilityId));
-    } catch (_) {
-      // Handled calmly by repository validation.
-    } finally {
-      noteCtrl.dispose();
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.staffAuditReviewSaved),
+        ),
+      );
     }
   }
 
@@ -195,6 +164,107 @@ class BreakGlassAuditPanel extends ConsumerWidget {
     } catch (_) {
       return null;
     }
+  }
+}
+
+class _ReviewEventDialog extends ConsumerStatefulWidget {
+  const _ReviewEventDialog({required this.event, required this.facilityId});
+
+  final BreakGlassEventItem event;
+  final String facilityId;
+
+  @override
+  ConsumerState<_ReviewEventDialog> createState() => _ReviewEventDialogState();
+}
+
+class _ReviewEventDialogState extends ConsumerState<_ReviewEventDialog> {
+  BreakGlassReviewOutcome? outcome;
+  String note = '';
+  bool saving = false;
+  bool failed = false;
+
+  Future<void> submit() async {
+    final selected = outcome;
+    if (saving || selected == null || note.trim().length < 10) return;
+    setState(() {
+      saving = true;
+      failed = false;
+    });
+    try {
+      await ref
+          .read(adminGovernanceRepositoryProvider)
+          .reviewBreakGlass(
+            grantId: widget.event.grantId,
+            facilityId: widget.facilityId,
+            outcome: selected,
+            note: note.trim(),
+          );
+      if (!mounted) return;
+      ref.invalidate(adminBreakGlassEventsProvider(widget.facilityId));
+      ref.invalidate(platformAnalyticsProvider);
+      ref.invalidate(roleAnalyticsProvider);
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return PopScope(
+      canPop: !saving,
+      child: AlertDialog(
+        title: Text(l10n.staffReviewAccessTitle),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${widget.event.actorName} · ${widget.event.patientAppId}'),
+            Text(widget.event.reason),
+            DropdownButtonFormField<BreakGlassReviewOutcome>(
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l10n.staffReviewOutcome),
+              items: [
+                for (final item in BreakGlassReviewOutcome.values)
+                  DropdownMenuItem(value: item, child: Text(item.label)),
+              ],
+              onChanged: saving ? null : (v) => setState(() => outcome = v),
+            ),
+            TextField(
+              enabled: !saving,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(labelText: l10n.staffReviewNote),
+              onChanged: (v) => setState(() => note = v),
+            ),
+            if (failed)
+              Semantics(
+                liveRegion: true,
+                child: Text(l10n.staffAuditReviewError),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: !saving && outcome != null && note.trim().length >= 10
+                ? submit
+                : null,
+            child: Text(l10n.staffReviewSubmit),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -218,8 +288,21 @@ class SettlementBatchesSummaryCard extends ConsumerWidget {
     final async = ref.watch(adminSettlementBatchesProvider(resolvedId));
 
     return async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
+      loading: () => silentOnError
+          ? const SizedBox.shrink()
+          : const LinearProgressIndicator(),
+      error: (_, __) => silentOnError
+          ? const SizedBox.shrink()
+          : ListTile(
+              title: Text(
+                AppLocalizations.of(context)!.staffSettlementUnavailable,
+              ),
+              trailing: TextButton(
+                onPressed: () =>
+                    ref.invalidate(adminSettlementBatchesProvider(resolvedId)),
+                child: Text(AppLocalizations.of(context)!.worklistRetry),
+              ),
+            ),
       data: (page) {
         if (page.batches.isEmpty) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
@@ -265,8 +348,9 @@ class SettlementBatchesSummaryCard extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        '${b.currency} ${b.netPayable.toStringAsFixed(0)} · ${b.status}',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        '${b.currency} ${b.netPayable.toStringAsFixed(2)} · ${b.status}',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
                               color: primary,
                               fontWeight: FontWeight.w600,
                               fontFeatures: const [

@@ -97,7 +97,8 @@ void main() {
       expect(cert.validFrom, DateTime(2026, 12, 1));
       expect(cert.validUntil, DateTime(2026, 12, 31));
       expect(cert.status, CertificateStatus.issued);
-      expect(cert.isActive, isTrue);
+      expect(cert.validityAt(DateTime.utc(2026, 12, 2)),
+          CertificateValidity.active);
       expect(cert.isRevoked, isFalse);
       expect(cert.isExpired, isFalse);
       expect(
@@ -129,6 +130,23 @@ void main() {
       expect(cert.displayFacilityName, 'Verified facility');
       expect(cert.displayIssuedBy, 'Attending clinician');
       expect(cert.validUntil, isNull);
+    });
+
+    test('validity covers the full clinic date and respects revocation', () {
+      final oneDay = MedicalCertificate.fromJson(_certificateJson(
+        validFrom: '2026-12-02', validUntil: '2026-12-02',
+      ));
+      expect(oneDay.validityAt(DateTime.utc(2026, 12, 1, 18, 59, 59)),
+          CertificateValidity.upcoming);
+      expect(oneDay.validityAt(DateTime.utc(2026, 12, 1, 19)),
+          CertificateValidity.active);
+      expect(oneDay.validityAt(DateTime.utc(2026, 12, 2, 18, 59, 59)),
+          CertificateValidity.active);
+      expect(oneDay.validityAt(DateTime.utc(2026, 12, 2, 19)),
+          CertificateValidity.expired);
+      final revoked = MedicalCertificate.fromJson(_certificateJson(status: 'revoked'));
+      expect(revoked.validityAt(DateTime.utc(2026, 7, 1)),
+          CertificateValidity.revoked);
     });
 
     test(
@@ -211,7 +229,9 @@ void main() {
     setUp(() {
       mockRepo = _MockCertificateRepository();
       sampleCerts = <MedicalCertificate>[
-        MedicalCertificate.fromJson(_certificateJson()),
+        MedicalCertificate.fromJson(_certificateJson(
+          validFrom: '2000-01-01', validUntil: null,
+        )),
         MedicalCertificate.fromJson(
           _certificateJson(
             id: 'cert-2',
@@ -250,6 +270,11 @@ void main() {
       'renders WumiLogo, WMC code chip, and badges cleanly in light theme',
       (tester) async {
         _setMobileViewport(tester);
+        final future = DateTime.now().toUtc().add(const Duration(days: 30));
+        sampleCerts.add(MedicalCertificate.fromJson(_certificateJson(
+          id: 'future-cert', verificationCode: 'WMC-55660000',
+          validFrom: future.toIso8601String().split('T').first, validUntil: null,
+        )));
 
         await tester.pumpWidget(
           ProviderScope(
@@ -273,6 +298,8 @@ void main() {
         expect(find.text('Medical Certificates'), findsOneWidget);
         expect(find.text('WMC-A1B2C3D4'), findsOneWidget);
         expect(find.text('Verified'), findsOneWidget);
+        expect(find.text('Not yet valid'), findsOneWidget);
+        expect(find.text('1 active · 4 total'), findsOneWidget);
         expect(find.text('Expired'), findsOneWidget);
         expect(find.text('Revoked'), findsOneWidget);
         expect(tester.takeException(), isNull);

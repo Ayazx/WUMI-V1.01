@@ -60,11 +60,14 @@ class VaultException implements Exception {
 /// biometric unlock releases to the server verify; it is scrubbed on logout by
 /// [LocalPurgeService.purge]'s `deleteAll()` (which wipes ALL secure-storage keys).
 class VaultRepository {
-  VaultRepository(this._supabase, {FlutterSecureStorage? secureStorage})
+  VaultRepository(this._supabase, {required this.ownerId, FlutterSecureStorage? secureStorage})
       : _secureStorage = secureStorage ??
             const FlutterSecureStorage(aOptions: AndroidOptions());
 
   final SupabaseClient _supabase;
+  final String? ownerId;
+  bool get _active => ownerId != null && ownerId == _supabase.auth.currentUser?.id;
+  String get _pinStorageKey => '${kBiometricPinKey}_$ownerId';
   final FlutterSecureStorage _secureStorage;
 
   /// The secure-storage key holding the PIN for biometric convenience unlock
@@ -179,19 +182,22 @@ class VaultRepository {
   /// PIN is still verified server-side on every unlock — this only spares the
   /// keypad. Scrubbed on logout by `deleteAll()`.
   Future<void> storePinForBiometric(String pin) async {
-    await _secureStorage.write(key: kBiometricPinKey, value: pin);
+    if (!_active) return;
+    await _secureStorage.write(key: _pinStorageKey, value: pin);
   }
 
   /// Reads the biometric-convenience PIN from the keystore, or null if none is
   /// stored on this device (e.g. a fresh install where the user never opted in).
   Future<String?> readStoredPin() async {
-    return _secureStorage.read(key: kBiometricPinKey);
+    if (!_active) return null;
+    final pin = await _secureStorage.read(key: _pinStorageKey);
+    return _active ? pin : null;
   }
 
   /// Clears the biometric-convenience PIN from the keystore (used when the user
   /// disables biometric unlock; logout's `deleteAll()` also covers it).
   Future<void> clearStoredPin() async {
-    await _secureStorage.delete(key: kBiometricPinKey);
+    if (_active) await _secureStorage.delete(key: _pinStorageKey);
   }
 
   // ── Curated list + step-up-gated curation ────────────────────────────────

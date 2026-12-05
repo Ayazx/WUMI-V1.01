@@ -49,10 +49,21 @@ class WorklistSummary {
 
   /// The open orders that warrant the "Needs attention" triage strip — urgent or
   /// STAT priority (composition ①). Routine orders stay in the plain list below.
-  List<WorklistOrder> get attentionOrders => openOrders
-      .where((o) =>
-          o.priority == OrderPriority.urgent || o.priority == OrderPriority.stat)
-      .toList(growable: false);
+  List<WorklistOrder> get attentionOrders {
+    final rows = openOrders
+        .where((o) => o.priority == OrderPriority.urgent || o.priority == OrderPriority.stat)
+        .toList();
+    rows.sort((a, b) {
+      if (a.priority != b.priority) return a.priority == OrderPriority.stat ? -1 : 1;
+      final at = a.authoredOn;
+      final bt = b.authoredOn;
+      if (at == null && bt != null) return 1;
+      if (at != null && bt == null) return -1;
+      final timeOrder = at != null && bt != null ? at.compareTo(bt) : 0;
+      return timeOrder == 0 ? a.id.compareTo(b.id) : timeOrder;
+    });
+    return rows;
+  }
 
   /// True iff the "Needs attention" strip has anything to show — a resume-draft or
   /// an urgent/STAT order (composition ①).

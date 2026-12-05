@@ -19,7 +19,7 @@ import 'package:wumi_health/l10n/app_localizations.dart';
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    // Start with no stored prefs → variant defaults to skyClinical, mode system.
+    // Start with no stored prefs → variant defaults to wumiHealth, mode system.
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -39,7 +39,7 @@ void main() {
   }
 
   group('AppearanceScreen — UI-SPEC §10 (Plan 03-09 Task 2)', () {
-    testWidgets('renders 3 theme cards + the Light/Dark/System control',
+    testWidgets('renders 4 theme cards + the Light/Dark/System control',
         (tester) async {
       await tester.pumpWidget(buildTestApp());
       await tester.pumpAndSettle();
@@ -47,6 +47,7 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
       // The 3 theme labels each render on a swatch card.
+      expect(find.text(l10n.themeWumiHealth), findsOneWidget);
       expect(find.text(l10n.themeSkyClinical), findsOneWidget);
       expect(find.text(l10n.themeTealNavyGold), findsOneWidget);
       expect(find.text(l10n.themeCyanPeach), findsOneWidget);
@@ -59,7 +60,7 @@ void main() {
     });
 
     testWidgets(
-        'the default (Sky Clinical) card shows the selected check on load',
+        'the default (Clinic Paper / Lagoon Ink) card shows the selected check on load',
         (tester) async {
       await tester.pumpWidget(buildTestApp());
       await tester.pumpAndSettle();
@@ -67,7 +68,7 @@ void main() {
       // skyClinical is the default → its card has the filled check-circle icon.
       expect(find.byIcon(Symbols.check_circle), findsOneWidget);
       // The other two cards show the unchecked radio.
-      expect(find.byIcon(Symbols.radio_button_unchecked), findsNWidgets(2));
+      expect(find.byIcon(Symbols.radio_button_unchecked), findsNWidgets(3));
     });
 
     testWidgets(
@@ -79,6 +80,7 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
       // Tap the Cyan · Peach card.
+      await tester.ensureVisible(find.text(l10n.themeCyanPeach));
       await tester.tap(find.text(l10n.themeCyanPeach));
       await tester.pumpAndSettle();
 
@@ -97,6 +99,7 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
       // Select Dark.
+      await tester.ensureVisible(find.text(l10n.appearanceModeDark));
       await tester.tap(find.text(l10n.appearanceModeDark));
       await tester.pumpAndSettle();
 

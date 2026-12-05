@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// A typed failure for the MFA flows. Carries a user-safe, already-localized
@@ -93,7 +93,7 @@ class MfaRepository {
         throw MfaException(errorMessage);
       }
       // T-01-38: log the FACT of enrollment only — never the secret / URI / QR.
-      debugPrint('[mfa] TOTP enrollment initiated (factor ${res.id})');
+      if (kDebugMode) debugPrint('[mfa] TOTP enrollment initiated');
       return MfaEnrollResult(
         factorId: res.id,
         secret: totp.secret,

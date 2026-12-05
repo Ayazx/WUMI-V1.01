@@ -42,7 +42,6 @@ class _LabRealtimeSpikeScreenState extends State<LabRealtimeSpikeScreen> {
   void _append(String line) {
     if (!mounted) return;
     final stamped = '${TimeOfDay.now().format(context)}  $line';
-    debugPrint('[lab-realtime-spike] $stamped');
     setState(() => _log.insert(0, stamped));
   }
 

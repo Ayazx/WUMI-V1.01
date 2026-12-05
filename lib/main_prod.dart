@@ -18,12 +18,7 @@ import 'core/config/app_config.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  assert(
-    AppConfig.supabaseUrl.isNotEmpty,
-    'SUPABASE_URL is empty.\n'
-    'Run with: --dart-define-from-file=config/prod.json\n'
-    'In CI: inject via repo secrets, not a committed file.',
-  );
+  AppConfig.validateProduction();
 
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,

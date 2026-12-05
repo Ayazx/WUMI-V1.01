@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/auth/supabase_provider.dart';
+import '../../../../core/auth/account_scope.dart';
 import '../../../../core/theme/app_theme_extension.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -21,10 +22,26 @@ class RecentStepUp extends _$RecentStepUp {
   static const Duration window = Duration(minutes: 5);
 
   @override
-  DateTime? build() => null;
+  DateTime? build() {
+    ref.watch(localAccountIdProvider);
+    _generation++;
+    return null;
+  }
 
-  /// Records a successful re-auth (now).
-  void markVerified() => state = DateTime.now();
+  int _generation = 0;
+
+  /// Capture the actor before requesting password verification. A late response
+  /// from an old session cannot start the timer for the active account.
+  bool Function() verificationReceipt() {
+    final generation = _generation;
+    final actor = ref.read(localAccountIdProvider);
+    return () {
+      if (!ref.mounted || actor == null || actor != ref.read(localAccountIdProvider)) return false;
+      if (generation != _generation) return false;
+      state = DateTime.now();
+      return true;
+    };
+  }
 
   /// Whether a step-up happened within [window] and is still valid.
   bool get isFresh => isWithinWindow(state, DateTime.now());
@@ -107,6 +124,7 @@ class _StepUpDialogState extends ConsumerState<_StepUpDialog> {
       return;
     }
 
+    final verified = ref.read(recentStepUpProvider.notifier).verificationReceipt();
     try {
       // Re-prove the password SERVER-SIDE (pgcrypto bcrypt check via auth.uid())
       // WITHOUT a new sign-in. Re-signing-in would mint a fresh aal1 session and,
@@ -117,9 +135,8 @@ class _StepUpDialogState extends ConsumerState<_StepUpDialog> {
         'api_verify_password',
         params: {'p_password': _passwordCtrl.text},
       );
-      if (ok == true) {
-        if (!mounted) return;
-        ref.read(recentStepUpProvider.notifier).markVerified();
+      if (!mounted) return;
+      if (ok == true && verified()) {
         Navigator.of(context).pop(StepUpResult.verified);
       } else if (mounted) {
         setState(() {

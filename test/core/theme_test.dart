@@ -63,11 +63,11 @@ void main() {
   });
 
   group('ThemeVariant enum (D-57)', () {
-    test('has exactly three values with the correct spellings', () {
-      expect(ThemeVariant.values, hasLength(3));
+    test('keeps existing stored variant names and includes the website palette', () {
+      expect(ThemeVariant.values, hasLength(4));
       expect(
         ThemeVariant.values.map((v) => v.name).toList(),
-        equals(['skyClinical', 'tealNavyGold', 'cyanPeach']),
+        equals(['skyClinical', 'tealNavyGold', 'cyanPeach', 'wumiHealth']),
       );
     });
   });

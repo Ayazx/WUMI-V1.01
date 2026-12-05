@@ -25,22 +25,7 @@ import '../../trends/presentation/trend_chart.dart';
 import '../../trends/providers/trends_provider.dart';
 import 'widgets/complete_profile_prompt.dart';
 
-/// Patient home dashboard (UI-SPEC §1 / 6.2 — founder-approved merged layout,
-/// 2026-06-22; finalized by Plan 03-09, D3-30).
-///
-/// Structure: a FIXED Treatment-C glass header (greeting + role chip + the real
-/// health-card SUMMARY panel) over a SCROLLABLE Treatment-B body:
-/// - 3 stat tiles wired to REAL counts (visits / reports / meds) from the
-///   owner `api_get_my_timeline` projection (via [timelineProvider]) — no more
-///   honest "0" placeholders once records exist;
-/// - a **recent-activity slice** (the top 2–3 timeline rows → tap deep-links
-///   into the Records tab), with an honest fresh-account mini-empty;
-/// - the Plan-05 **"Your trends"** featured sparklines (kept, additive);
-/// - **quick actions** — the wired ones are routed ("View records" → Records,
-///   "Health card" → the QR card, "My reports" → Reports); still-unbuilt ones
-///   keep the "Soon" pill (ENGINEERING.md §2.1 — never a fake action).
-///
-/// The shell ([PatientShell]) supplies the fixed bottom navigation.
+/// Quick actions, recent activity and optional patient care tools.
 class PatientHomeScreen extends ConsumerWidget {
   const PatientHomeScreen({super.key});
 
@@ -55,144 +40,122 @@ class PatientHomeScreen extends ConsumerWidget {
       fallback: l10n.rolePatient,
     );
 
-    return Column(
-      children: [
-        // FIXED header (Treatment C · Glass Sky) with the health-card summary.
-        ShellGlassHeader(
-          greeting: l10n.shellGreeting(displayName),
-          roleLabel: l10n.rolePatient,
-          trailing: HealthCardSummaryPanel(displayName: displayName),
-        ),
-        // SCROLLABLE body (Treatment B · Warm Depth).
-        Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsetsDirectional.all(dimens.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // (0) D2-21 dismissible "complete your health profile" soft
-                // prompt — NOT a hard gate; routes to the Plan-05 §A1 screen.
-                // The prompt owns its own trailing gap, so a dismissed prompt
-                // leaves no stray space here.
-                CompleteProfilePrompt(
-                  title: l10n.completeProfilePromptTitle,
-                  body: l10n.completeProfilePromptBody,
-                  dismissKey: WumiPrefs.kIdentityPromptDismissed,
-                  onTap: () => context.push(RouteNames.identityCapture),
-                ),
-
-                // (1) Stat tiles + (2) recent-activity — both wired to the REAL
-                // owner timeline projection (D3-30). One round-trip powers both.
-                const _HomeActivitySection(),
-                SizedBox(height: dimens.lg),
-
-                // (2b) "Your trends" — 1–2 featured dot-free sparklines that
-                // deep-link to the trends hub (Plan 03-05, PAT-03). ADDITIVE —
-                // kept verbatim from Plan 05.
-                const _HomeTrendsSection(),
-
-                // (2c) Longitudinal health insights & privacy pulse (0215).
-                const PatientHealthInsightsCard(silentOnError: true),
-                SizedBox(height: dimens.lg),
-
-                // (2d) Cross-facility specialist referrals (0216).
-                PatientReferralsCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2e) Chronic care plans & longitudinal targets (0217).
-                PatientCarePlansCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2f) Verified Immunization Passport (0218).
-                PatientImmunizationPassportCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2g) Patient <-> Clinic care messaging thread (0218).
-                CareMessagesThreadCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2h) Digital Medical Certificates wallet (0219).
-                PatientCertificatesWalletCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2i) Family Dependents & Proxy Care Delegation (0220).
-                FamilyCareCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (2j) Medication Adherence & Prescription Refills (0221).
-                AdherenceAndRefillsCard(
-                  silentOnError: true,
-                  margin: EdgeInsetsDirectional.only(bottom: dimens.lg),
-                ),
-
-                // (3) Quick actions — the wired ones are routed; still-unbuilt
-                // ones keep the "Soon" pill (ENGINEERING.md §2.1).
-                Text(
-                  l10n.shellQuickActions,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                SizedBox(height: dimens.md),
-                ShellQuickActionGrid(
-                  cards: [
-                    // Wired: switch to the Records tab (branch 2).
-                    ShellQuickActionCard(
-                      icon: Symbols.folder_shared,
-                      label: l10n.patientActionViewRecords,
-                      onTap: () => context.go(RouteNames.patientRecords),
-                    ),
-                    // Wired: the QR health card (relocated here — Plan 03-09
-                    // rewires the Health tab to the trends hub, UI-SPEC §4).
-                    ShellQuickActionCard(
-                      icon: Symbols.qr_code_2,
-                      label: l10n.patientActionHealthCard,
-                      onTap: () => context.push(RouteNames.healthCard),
-                    ),
-                    // Wired: the Reports list (Plan 03-06).
-                    ShellQuickActionCard(
-                      icon: Symbols.lab_panel,
-                      label: l10n.patientActionReports,
-                      onTap: () => context.push(RouteNames.patientReports),
-                    ),
-                    // Wired: the booking flow (Plan 07-11, D7-29, UI-SPEC
-                    // surface 2). Supplying `onTap` is the whole change — the
-                    // "Soon" pill and the "Coming soon" SnackBar disappear on
-                    // their own, because ShellQuickActionCard derives
-                    // `isPlaceholder` from `onTap == null`
-                    // (shell_widgets.dart:490).
-                    //
-                    // The icon moves event → calendar_add_on and the label
-                    // becomes "Book appointment", because this card is a CREATE
-                    // action: the LIST now has its own 5th tab, so a second
-                    // route to the same list would be the confusing one.
-                    //
-                    // Deliberately NOT disabled when offline — the booking
-                    // screen owns the offline copy, and a dead tile with no
-                    // explanation is worse than an honest message downstream.
-                    ShellQuickActionCard(
-                      icon: Symbols.calendar_add_on,
-                      label: l10n.patientActionAppointments,
-                      onTap: () =>
-                          context.push(RouteNames.patientAppointmentBook),
-                    ),
-                  ],
-                ),
-              ],
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          ShellGlassHeader(
+            greeting: l10n.shellGreeting(displayName),
+            roleLabel: l10n.rolePatient,
+            trailing: HealthCardSummaryPanel(displayName: displayName),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: EdgeInsetsDirectional.all(dimens.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.shellQuickActions,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  SizedBox(height: dimens.md),
+                  ShellQuickActionGrid(
+                    cards: [
+                      ShellQuickActionCard(
+                        icon: Symbols.calendar_add_on,
+                        label: l10n.patientActionAppointments,
+                        onTap: () =>
+                            context.push(RouteNames.patientAppointmentBook),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.folder_shared,
+                        label: l10n.patientActionViewRecords,
+                        onTap: () => context.go(RouteNames.patientRecords),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.lab_panel,
+                        label: l10n.patientActionReports,
+                        onTap: () => context.push(RouteNames.patientReports),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.qr_code_2,
+                        label: l10n.patientActionHealthCard,
+                        onTap: () => context.push(RouteNames.healthCard),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: dimens.lg),
+                  CompleteProfilePrompt(
+                    title: l10n.completeProfilePromptTitle,
+                    body: l10n.completeProfilePromptBody,
+                    dismissKey: WumiPrefs.kIdentityPromptDismissed,
+                    onTap: () => context.push(RouteNames.identityCapture),
+                  ),
+                  const _HomeActivitySection(),
+                  SizedBox(height: dimens.lg),
+                  const _HomeTrendsSection(),
+                  _HomeSection(
+                    title: l10n.homeCareTeam,
+                    children: const [
+                      CareMessagesThreadCard(),
+                      PatientReferralsCard(),
+                      PatientCarePlansCard(),
+                    ],
+                  ),
+                  _HomeSection(
+                    title: l10n.homeHealthDocuments,
+                    children: const [
+                      PatientHealthInsightsCard(),
+                      PatientImmunizationPassportCard(),
+                      PatientCertificatesWalletCard(),
+                    ],
+                  ),
+                  _HomeSection(
+                    title: l10n.homeFamilyMedicines,
+                    children: const [
+                      FamilyCareCard(),
+                      AdherenceAndRefillsCard(),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Closed sections release their child widgets and their data subscriptions.
+class _HomeSection extends StatelessWidget {
+  const _HomeSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.wumiDimens.sm;
+    return Card(
+      margin: EdgeInsetsDirectional.only(bottom: spacing),
+      child: ExpansionTile(
+        title: Text(title),
+        childrenPadding: EdgeInsetsDirectional.fromSTEB(
+          spacing,
+          0,
+          spacing,
+          spacing,
         ),
-      ],
+        children: [
+          for (final child in children)
+            Padding(
+              padding: EdgeInsetsDirectional.only(top: spacing),
+              child: child,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -203,9 +166,6 @@ class PatientHomeScreen extends ConsumerWidget {
 /// caller's own encounters / reports / prescriptions; the activity slice shows
 /// the top 2–3 most-recent entries as tappable rows deep-linking into Records.
 ///
-/// States (online-first, D3-34): while loading, honest "0" tiles + a skeleton
-/// card; a load failure is a calm inline card (never a raw error); a fresh
-/// account shows "0" tiles + the "Your health record starts here" mini-empty.
 class _HomeActivitySection extends ConsumerWidget {
   const _HomeActivitySection();
 
@@ -215,8 +175,6 @@ class _HomeActivitySection extends ConsumerWidget {
     final dimens = context.wumiDimens;
     final asyncState = ref.watch(timelineProvider);
 
-    // The 3 stat tiles — real counts once loaded, honest "0" while loading /
-    // on error / when empty.
     int visits = 0, reports = 0, meds = 0;
     final entries = asyncState.value?.entries ?? const <TimelineEntry>[];
     for (final e in entries) {
@@ -243,15 +201,21 @@ class _HomeActivitySection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ShellStatRow(
-          tiles: [
-            ShellStatTile(label: l10n.patientStatVisits, value: '$visits'),
-            ShellStatTile(label: l10n.patientStatReports, value: '$reports'),
-            ShellStatTile(label: l10n.patientStatMeds, value: '$meds'),
-          ],
-        ),
-        SizedBox(height: dimens.lg),
-
+        if (asyncState.hasValue && !asyncState.hasError) ...[
+          Text(
+            l10n.homeRecentOverview,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          SizedBox(height: dimens.sm),
+          ShellStatRow(
+            tiles: [
+              ShellStatTile(label: l10n.patientStatVisits, value: '$visits'),
+              ShellStatTile(label: l10n.patientStatReports, value: '$reports'),
+              ShellStatTile(label: l10n.patientStatMeds, value: '$meds'),
+            ],
+          ),
+          SizedBox(height: dimens.lg),
+        ],
         // Recent-activity slice.
         asyncState.when(
           loading: () => ShellPrimaryCard(
@@ -260,11 +224,15 @@ class _HomeActivitySection extends ConsumerWidget {
           ),
           error: (_, __) => _ActivityCard(
             heading: l10n.homeRecentActivityHeading,
-            child: Text(
-              l10n.homeRecentActivityError,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.wumiColors.textSecondary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.homeRecentActivityError),
+                TextButton(
+                  onPressed: () => ref.invalidate(timelineProvider),
+                  child: Text(l10n.timelineRetry),
+                ),
+              ],
             ),
           ),
           data: (state) {
@@ -367,7 +335,7 @@ class _ActivityRow extends StatelessWidget {
     // recent-activity slice must never leak a protected record's real title, even
     // while a live grant exists (founder Option 1, 2026-07-10). Tap → Records, where
     // it can be revealed with the PIN.
-    final masked = entry.isVaultMember;
+    final masked = entry.isVaultMember || entry.isVaulted;
 
     final (icon, typeLabel) = switch (entry.entryType) {
       TimelineEntryType.encounter => (

@@ -46,6 +46,23 @@ Map<String, dynamic> _wireRow({
 };
 
 void main() {
+  test('the server provisional flag takes precedence over legacy status inference', () {
+    TimelineEntry decoded(String type, String? status, [bool? flag]) =>
+        TimelineEntry.fromJson({
+          'entry_type': type,
+          'resource_id': 'synthetic-record',
+          'status': status,
+          if (flag != null) 'is_provisional': flag,
+        });
+
+    expect(decoded('diagnostic_report', 'registered').isProvisional, isTrue);
+    expect(decoded('observation', 'preliminary').isProvisional, isTrue);
+    expect(decoded('diagnostic_report', 'registered', false).isProvisional, isFalse);
+    expect(decoded('diagnostic_report', null, true).isProvisional, isTrue);
+    expect(decoded('observation', 'unknown').isProvisional, isFalse);
+    expect(decoded('encounter', 'registered').isProvisional, isFalse);
+  });
+
   group('TimelineEntryType wire contract', () {
     test(
       'M2: "medication_dispense" parses to medicationDispense and does NOT throw '

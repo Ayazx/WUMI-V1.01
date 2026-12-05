@@ -693,8 +693,8 @@ class PlatformAnalyticsData {
   final double railsGmvTotal;
   final double railsFeeTotal;
   final int totalSettlementBatches;
-  final int openIncidents;
-  final int unreviewedBreakGlass;
+  final int? openIncidents;
+  final int? unreviewedBreakGlass;
 
   factory PlatformAnalyticsData.fromJson(Map<String, dynamic> json) =>
       PlatformAnalyticsData(
@@ -715,7 +715,7 @@ class PlatformAnalyticsData {
         railsGmvTotal: _toDouble(json['rails_gmv_total']),
         railsFeeTotal: _toDouble(json['rails_fee_total']),
         totalSettlementBatches: _toInt(json['total_settlement_batches']),
-        openIncidents: _toInt(json['open_incidents']),
-        unreviewedBreakGlass: _toInt(json['unreviewed_break_glass']),
+        openIncidents: int.tryParse('${json['open_incidents']}'),
+        unreviewedBreakGlass: int.tryParse('${json['unreviewed_break_glass']}'),
       );
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/admin/presentation/admin_home_screen.dart';
@@ -83,9 +82,9 @@ import '../../features/shell/nurse_shell.dart';
 import '../../features/shell/patient_shell.dart';
 import '../../features/shell/pharmacist_shell.dart';
 import '../../features/shell/presentation/role_profile_screen.dart';
-import '../../features/shell/presentation/shell_tab_placeholder_screen.dart';
 import '../../features/shell/super_admin_shell.dart';
 import '../../features/super_admin/presentation/super_admin_home_screen.dart';
+import '../../features/super_admin/presentation/platform_audit_screen.dart';
 import '../../features/vault/presentation/vault_pin_reset_screen.dart';
 import '../../features/vault/presentation/vault_pin_set_screen.dart';
 import '../../features/vault/presentation/vault_unlock_gate.dart';
@@ -103,22 +102,6 @@ import 'router_notifier.dart';
 import '../../features/debug/debug_menu_screen.dart';
 
 part 'app_router.g.dart';
-
-/// A role-shell tab placeholder built with the live [AppLocalizations]. Resolves
-/// l10n from the builder context so labels stay locale-reactive.
-Widget _tabPlaceholder(
-  BuildContext context, {
-  required String Function(AppLocalizations) appBarTitle,
-  required IconData icon,
-}) {
-  final l10n = AppLocalizations.of(context)!;
-  return ShellTabPlaceholderScreen(
-    appBarTitle: appBarTitle(l10n),
-    icon: icon,
-    title: l10n.shellPlaceholderTitle,
-    body: l10n.shellPlaceholderBody,
-  );
-}
 
 /// A role profile built with the live [AppLocalizations] role label.
 /// [providerBadge] adds the clinician "My provider badge" link (doctor/nurse).
@@ -927,11 +910,7 @@ final _roleShellRoutes = <RouteBase>[
       StatefulShellBranch(routes: [
         GoRoute(
           path: RouteNames.superAdminAudit,
-          builder: (ctx, state) => _tabPlaceholder(
-            ctx,
-            appBarTitle: (l) => l.navAudit,
-            icon: Symbols.history,
-          ),
+          builder: (ctx, state) => const PlatformAuditScreen(),
         ),
       ]),
       StatefulShellBranch(routes: [

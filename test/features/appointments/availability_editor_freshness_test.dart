@@ -1,3 +1,4 @@
+import 'package:wumi_health/core/notifications/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,6 +195,9 @@ void main() {
       retry: (_, __) => null,
       overrides: [
         availabilityRepositoryProvider.overrideWithValue(availability),
+        notificationServiceProvider.overrideWithValue(
+          NotificationService(currentOwner: () => 'fixture-patient'),
+        ),
         if (appointments != null)
           appointmentRepositoryProvider.overrideWithValue(appointments),
         scheduleContextProvider.overrideWith(

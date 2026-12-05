@@ -92,6 +92,9 @@ abstract class TimelineEntry with _$TimelineEntry {
     /// D3-33 clinical-status hues are owned by the trends surface (Plan 03-05).
     String? status,
 
+    /// The server's clinical provisional flag, independent of display status.
+    @Default(false) bool isProvisional,
+
     /// True iff the patient authored this row (asserter='patient'). Every
     /// timeline source table emits FALSE today (Plan 02 — the four source
     /// tables are clinician-authored); the flag is the Phase-4 seam and the
@@ -124,8 +127,19 @@ abstract class TimelineEntry with _$TimelineEntry {
   /// icon/label; it fails loudly so the contract drift is caught. `status` and
   /// `facility_id` stay tolerant (free-form / forward-compatible).
   factory TimelineEntry.fromJson(Map<String, dynamic> json) {
+    final type = _entryTypeFromWire(json['entry_type'] as String?);
+    final status = json['status'] as String?;
+    // Older rows predate the flag. Mirror the records RPC's report/observation
+    // status rules only for those rows. Current server flags take precedence.
+    final provisional = json['is_provisional'] as bool? ?? switch (type) {
+      TimelineEntryType.report =>
+        const {'registered', 'partial', 'preliminary'}.contains(status),
+      TimelineEntryType.vital =>
+        const {'registered', 'preliminary'}.contains(status),
+      _ => false,
+    };
     return TimelineEntry(
-      entryType: _entryTypeFromWire(json['entry_type'] as String?),
+      entryType: type,
       resourceId: json['resource_id'] as String,
       occurredAt: json['occurred_at'] != null
           ? DateTime.parse(json['occurred_at'] as String)
@@ -133,7 +147,8 @@ abstract class TimelineEntry with _$TimelineEntry {
       title: (json['title'] as String?) ?? '',
       narrative: json['narrative'] as String?,
       facilityId: json['facility_id'] as String?,
-      status: json['status'] as String?,
+      status: status,
+      isProvisional: provisional,
       isSelfAuthored: json['is_self_authored'] as bool? ?? false,
       isVaulted: json['is_vaulted'] as bool? ?? false,
       isVaultMember: json['is_vault_member'] as bool? ?? false,

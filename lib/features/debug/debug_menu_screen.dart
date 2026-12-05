@@ -757,13 +757,14 @@ class DebugMenuScreen extends ConsumerWidget {
     // Theme-variant entries: (label, variant) — DF-15. Active variant is the
     // resolved value of themeVariantProvider (async; default while loading).
     final themeVariants = <(String, ThemeVariant)>[
+      (l10n.themeWumiHealth, ThemeVariant.wumiHealth),
       (l10n.themeSkyClinical, ThemeVariant.skyClinical),
       (l10n.themeTealNavyGold, ThemeVariant.tealNavyGold),
       (l10n.themeCyanPeach, ThemeVariant.cyanPeach),
     ];
     final activeVariant = ref.watch(themeVariantProvider).maybeWhen(
           data: (v) => v,
-          orElse: () => ThemeVariant.skyClinical,
+          orElse: () => ThemeVariant.wumiHealth,
         );
 
     return Scaffold(
@@ -997,13 +998,6 @@ class DebugMenuScreen extends ConsumerWidget {
                       account.email,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontFamily: 'monospace',
-                          ),
-                    ),
-                    Text(
-                      account.password,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontFamily: 'monospace',
-                            color: colors.textSecondary,
                           ),
                     ),
                     Text(

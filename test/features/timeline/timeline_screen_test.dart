@@ -258,6 +258,25 @@ void main() {
       },
     );
 
+    testWidgets('provisional status is legible, spoken, and resource-specific',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      stubTimeline([
+        _report().copyWith(status: 'registered', isProvisional: true),
+        _encounter().copyWith(status: 'registered'),
+        _report().copyWith(resourceId: 'unknown', status: 'unknown'),
+        _report().copyWith(resourceId: 'pending', status: null, isProvisional: true),
+      ]);
+      await tester.pumpWidget(buildTestApp());
+      await tester.pumpAndSettle();
+      expect(find.text('Provisional · Registered'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Provisional · Registered')), findsOneWidget);
+      expect(find.text('Provisional'), findsOneWidget);
+      expect(find.text('Registered'), findsOneWidget);
+      expect(find.text('Unknown'), findsOneWidget);
+    });
+
     testWidgets(
       'a vault-locked row is masked ("Protected record") and never leaks its '
       'real title',
@@ -265,12 +284,17 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(800, 1400));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        stubTimeline([_vaulted, _encounter()]);
+        stubTimeline([
+          _vaulted.copyWith(isVaultMember: false, status: 'preliminary', isProvisional: true),
+          _encounter(),
+        ]);
 
         await tester.pumpWidget(buildTestApp());
         await tester.pumpAndSettle();
 
         expect(find.text('Protected record'), findsWidgets);
+        expect(find.textContaining('Provisional'), findsNothing);
+        expect(find.textContaining('Preliminary'), findsNothing);
         // The real (sensitive) title is NEVER rendered client-side (D3-07).
         expect(find.text('HIV test'), findsNothing);
       },

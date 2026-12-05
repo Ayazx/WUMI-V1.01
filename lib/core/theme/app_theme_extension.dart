@@ -96,6 +96,12 @@ class WumiColors extends ThemeExtension<WumiColors> {
     late final Color textSecondary;
 
     switch (variant) {
+      case ThemeVariant.wumiHealth:
+        primary = isDark ? AppColorTokens.websiteFocusDark : AppColorTokens.paperAccent;
+        accent = isDark ? AppColorTokens.websiteFocusDark : AppColorTokens.paperAccent;
+        accentSoft = isDark ? AppColorTokens.lagoonTint : AppColorTokens.paperTint;
+        border = isDark ? AppColorTokens.lagoonBorder : AppColorTokens.paperBorder;
+        textSecondary = isDark ? AppColorTokens.lagoonMuted : AppColorTokens.paperMuted;
       case ThemeVariant.skyClinical:
         primary = isDark
             ? AppColorTokens.skyDarkPrimary

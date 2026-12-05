@@ -7,17 +7,13 @@ import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/role_analytics_panel.dart';
-import '../../auth/providers/auth_state_provider.dart';
+import '../../shell/widgets/staff_task_tile.dart';
+import '../../shell/widgets/staff_facility_scope.dart';
 import '../../shell/widgets/shell_widgets.dart';
+import '../providers/admin_authz_provider.dart';
 import 'widgets/admin_governance_panels.dart';
 
-/// Admin (clinic/hospital) home dashboard (UI-SPEC 6.1 — staff density).
-///
-/// FIXED glass header over a SCROLLABLE body of honest "0" stat tiles + a
-/// placeholder card + a "Quick actions" grid. NOTE: the **Manage users** card is
-/// a REAL action — it navigates to the Plan 06 admin Users list ([adminUsers],
-/// the Authz branch), so it carries no "Soon" pill. "Settings" remains a
-/// placeholder this phase.
+/// Active facility tasks, governance and activity.
 class AdminHomeScreen extends ConsumerWidget {
   const AdminHomeScreen({super.key});
 
@@ -25,13 +21,12 @@ class AdminHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final dimens = context.wumiDimens;
-    final email = ref.watch(authStateProvider).value?.email ?? '';
-    final name = shellDisplayNameFromEmail(email, fallback: l10n.roleAdmin);
+    final canManageStaff = ref.watch(adminHasStaffManageProvider).value ?? false;
 
     return Column(
       children: [
         ShellGlassHeader(
-          greeting: l10n.shellGreeting(name),
+          greeting: l10n.adminPrimaryCardTitle,
           roleLabel: l10n.roleAdmin,
         ),
         Expanded(
@@ -40,46 +35,33 @@ class AdminHomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ShellStatRow(
-                  tiles: [
-                    ShellStatTile(label: l10n.adminStatStaff),
-                    ShellStatTile(label: l10n.adminStatPending),
-                  ],
+                const StaffFacilityScope(),
+                SizedBox(height: dimens.md),
+                if (canManageStaff) ...[
+                  StaffTaskTile(
+                    icon: Symbols.group,
+                    label: l10n.adminActionUsers,
+                    onTap: () => context.go(RouteNames.adminUsers),
+                  ),
+                  SizedBox(height: dimens.sm),
+                  StaffTaskTile(
+                    icon: Symbols.admin_panel_settings,
+                    label: l10n.adminPermCatalogTitle,
+                    onTap: () => context.go(RouteNames.adminPermCatalog),
+                  ),
+                  SizedBox(height: dimens.sm),
+                ],
+                StaffTaskTile(
+                  icon: Symbols.security,
+                  label: l10n.adminActionSettings,
+                  onTap: () => context.go(RouteNames.adminSettings),
                 ),
                 SizedBox(height: dimens.md),
-                ShellPrimaryCard(
-                  title: l10n.adminPrimaryCardTitle,
-                  helper: l10n.adminPrimaryCardHelper,
-                ),
-                SizedBox(height: dimens.md),
-                const RoleAnalyticsPanel(
-                  roleView: 'clinic',
-                  silentOnError: true,
-                ),
-                SizedBox(height: dimens.md),
-                const BreakGlassAuditPanel(silentOnError: true),
+                const BreakGlassAuditPanel(),
                 SizedBox(height: dimens.sm),
-                const SettlementBatchesSummaryCard(silentOnError: true),
+                const SettlementBatchesSummaryCard(),
                 SizedBox(height: dimens.md),
-                Text(
-                  l10n.shellQuickActions,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                SizedBox(height: dimens.sm),
-                ShellQuickActionGrid(
-                  cards: [
-                    // REAL action — opens the Plan 06 RLS-scoped users list.
-                    ShellQuickActionCard(
-                      icon: Symbols.group,
-                      label: l10n.adminActionUsers,
-                      onTap: () => context.go(RouteNames.adminUsers),
-                    ),
-                    ShellQuickActionCard(
-                      icon: Symbols.settings,
-                      label: l10n.adminActionSettings,
-                    ),
-                  ],
-                ),
+                const RoleAnalyticsPanel(roleView: 'clinic'),
               ],
             ),
           ),

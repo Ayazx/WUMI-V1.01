@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/auth/supabase_provider.dart';
+import '../../../../core/auth/account_scope.dart';
 import '../data/encounter_draft_store.dart';
 import '../data/encounter_repository.dart';
 import '../domain/encounter_draft.dart';
@@ -35,7 +36,10 @@ EncounterRepository encounterRepository(Ref ref) =>
 
 /// The injectable ENCRYPTED local draft store (D4-32). keepAlive.
 @Riverpod(keepAlive: true)
-EncounterDraftStore encounterDraftStore(Ref ref) => EncounterDraftStore();
+EncounterDraftStore encounterDraftStore(Ref ref) {
+  final auth = ref.watch(supabaseClientProvider).auth;
+  return EncounterDraftStore(ownerId: ref.watch(localAccountIdProvider), currentOwner: () => auth.currentUser?.id);
+}
 
 /// The immutable state of the encounter documentation form.
 class EncounterFormState {
@@ -90,6 +94,7 @@ class EncounterNotifier extends _$EncounterNotifier {
   @override
   EncounterFormState build(EncounterArgs args) {
     _args = args;
+    ref.watch(encounterDraftStoreProvider);
     ref.onDispose(() => _saveTimer?.cancel());
     _loadBands();
     _restore();
@@ -175,10 +180,12 @@ class EncounterNotifier extends _$EncounterNotifier {
   /// amplification (Review LOW) while surviving backgrounding.
   void _scheduleSave() {
     _saveTimer?.cancel();
+    final store = ref.read(encounterDraftStoreProvider);
     _saveTimer = Timer(_debounce, () async {
+      if (!ref.mounted || !identical(store, ref.read(encounterDraftStoreProvider))) return;
       final d = state.draft;
       if (d.isReadOnly) return;
-      await ref.read(encounterDraftStoreProvider).save(d);
+      await store.save(d);
     });
   }
 

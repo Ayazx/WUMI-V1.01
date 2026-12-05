@@ -33,7 +33,8 @@ mixin _$TimelineEntry {
 /// RESOURCE lifecycle status, NOT a lab-result clinical status (normal /
 /// abnormal / critical), so it renders as a NEUTRAL status chip here; the
 /// D3-33 clinical-status hues are owned by the trends surface (Plan 03-05).
- String? get status;/// True iff the patient authored this row (asserter='patient'). Every
+ String? get status;/// The server's clinical provisional flag, independent of display status.
+ bool get isProvisional;/// True iff the patient authored this row (asserter='patient'). Every
 /// timeline source table emits FALSE today (Plan 02 — the four source
 /// tables are clinician-authored); the flag is the Phase-4 seam and the
 /// discriminator the "Added by you · self-reported" badge renders on.
@@ -60,16 +61,16 @@ $TimelineEntryCopyWith<TimelineEntry> get copyWith => _$TimelineEntryCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TimelineEntry&&(identical(other.entryType, entryType) || other.entryType == entryType)&&(identical(other.resourceId, resourceId) || other.resourceId == resourceId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.narrative, narrative) || other.narrative == narrative)&&(identical(other.facilityId, facilityId) || other.facilityId == facilityId)&&(identical(other.status, status) || other.status == status)&&(identical(other.isSelfAuthored, isSelfAuthored) || other.isSelfAuthored == isSelfAuthored)&&(identical(other.isVaulted, isVaulted) || other.isVaulted == isVaulted)&&(identical(other.isVaultMember, isVaultMember) || other.isVaultMember == isVaultMember));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TimelineEntry&&(identical(other.entryType, entryType) || other.entryType == entryType)&&(identical(other.resourceId, resourceId) || other.resourceId == resourceId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.narrative, narrative) || other.narrative == narrative)&&(identical(other.facilityId, facilityId) || other.facilityId == facilityId)&&(identical(other.status, status) || other.status == status)&&(identical(other.isProvisional, isProvisional) || other.isProvisional == isProvisional)&&(identical(other.isSelfAuthored, isSelfAuthored) || other.isSelfAuthored == isSelfAuthored)&&(identical(other.isVaulted, isVaulted) || other.isVaulted == isVaulted)&&(identical(other.isVaultMember, isVaultMember) || other.isVaultMember == isVaultMember));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,entryType,resourceId,occurredAt,title,narrative,facilityId,status,isSelfAuthored,isVaulted,isVaultMember);
+int get hashCode => Object.hash(runtimeType,entryType,resourceId,occurredAt,title,narrative,facilityId,status,isProvisional,isSelfAuthored,isVaulted,isVaultMember);
 
 @override
 String toString() {
-  return 'TimelineEntry(entryType: $entryType, resourceId: $resourceId, occurredAt: $occurredAt, title: $title, narrative: $narrative, facilityId: $facilityId, status: $status, isSelfAuthored: $isSelfAuthored, isVaulted: $isVaulted, isVaultMember: $isVaultMember)';
+  return 'TimelineEntry(entryType: $entryType, resourceId: $resourceId, occurredAt: $occurredAt, title: $title, narrative: $narrative, facilityId: $facilityId, status: $status, isProvisional: $isProvisional, isSelfAuthored: $isSelfAuthored, isVaulted: $isVaulted, isVaultMember: $isVaultMember)';
 }
 
 
@@ -80,7 +81,7 @@ abstract mixin class $TimelineEntryCopyWith<$Res>  {
   factory $TimelineEntryCopyWith(TimelineEntry value, $Res Function(TimelineEntry) _then) = _$TimelineEntryCopyWithImpl;
 @useResult
 $Res call({
- TimelineEntryType entryType, String resourceId, DateTime? occurredAt, String title, String? narrative, String? facilityId, String? status, bool isSelfAuthored, bool isVaulted, bool isVaultMember
+ TimelineEntryType entryType, String resourceId, DateTime? occurredAt, String title, String? narrative, String? facilityId, String? status, bool isProvisional, bool isSelfAuthored, bool isVaulted, bool isVaultMember
 });
 
 
@@ -97,7 +98,7 @@ class _$TimelineEntryCopyWithImpl<$Res>
 
 /// Create a copy of TimelineEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? entryType = null,Object? resourceId = null,Object? occurredAt = freezed,Object? title = null,Object? narrative = freezed,Object? facilityId = freezed,Object? status = freezed,Object? isSelfAuthored = null,Object? isVaulted = null,Object? isVaultMember = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? entryType = null,Object? resourceId = null,Object? occurredAt = freezed,Object? title = null,Object? narrative = freezed,Object? facilityId = freezed,Object? status = freezed,Object? isProvisional = null,Object? isSelfAuthored = null,Object? isVaulted = null,Object? isVaultMember = null,}) {
   return _then(_self.copyWith(
 entryType: null == entryType ? _self.entryType : entryType // ignore: cast_nullable_to_non_nullable
 as TimelineEntryType,resourceId: null == resourceId ? _self.resourceId : resourceId // ignore: cast_nullable_to_non_nullable
@@ -106,7 +107,8 @@ as DateTime?,title: null == title ? _self.title : title // ignore: cast_nullable
 as String,narrative: freezed == narrative ? _self.narrative : narrative // ignore: cast_nullable_to_non_nullable
 as String?,facilityId: freezed == facilityId ? _self.facilityId : facilityId // ignore: cast_nullable_to_non_nullable
 as String?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String?,isSelfAuthored: null == isSelfAuthored ? _self.isSelfAuthored : isSelfAuthored // ignore: cast_nullable_to_non_nullable
+as String?,isProvisional: null == isProvisional ? _self.isProvisional : isProvisional // ignore: cast_nullable_to_non_nullable
+as bool,isSelfAuthored: null == isSelfAuthored ? _self.isSelfAuthored : isSelfAuthored // ignore: cast_nullable_to_non_nullable
 as bool,isVaulted: null == isVaulted ? _self.isVaulted : isVaulted // ignore: cast_nullable_to_non_nullable
 as bool,isVaultMember: null == isVaultMember ? _self.isVaultMember : isVaultMember // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -194,10 +196,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isProvisional,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TimelineEntry() when $default != null:
-return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
+return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isProvisional,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
   return orElse();
 
 }
@@ -215,10 +217,10 @@ return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isProvisional,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)  $default,) {final _that = this;
 switch (_that) {
 case _TimelineEntry():
-return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
+return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isProvisional,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -235,10 +237,10 @@ return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( TimelineEntryType entryType,  String resourceId,  DateTime? occurredAt,  String title,  String? narrative,  String? facilityId,  String? status,  bool isProvisional,  bool isSelfAuthored,  bool isVaulted,  bool isVaultMember)?  $default,) {final _that = this;
 switch (_that) {
 case _TimelineEntry() when $default != null:
-return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
+return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_that.narrative,_that.facilityId,_that.status,_that.isProvisional,_that.isSelfAuthored,_that.isVaulted,_that.isVaultMember);case _:
   return null;
 
 }
@@ -250,7 +252,7 @@ return $default(_that.entryType,_that.resourceId,_that.occurredAt,_that.title,_t
 
 
 class _TimelineEntry extends TimelineEntry {
-  const _TimelineEntry({required this.entryType, required this.resourceId, this.occurredAt, required this.title, this.narrative, this.facilityId, this.status, this.isSelfAuthored = false, this.isVaulted = false, this.isVaultMember = false}): super._();
+  const _TimelineEntry({required this.entryType, required this.resourceId, this.occurredAt, required this.title, this.narrative, this.facilityId, this.status, this.isProvisional = false, this.isSelfAuthored = false, this.isVaulted = false, this.isVaultMember = false}): super._();
   
 
 /// The source discriminator (`entry_type`). CLOSED server vocabulary —
@@ -279,6 +281,8 @@ class _TimelineEntry extends TimelineEntry {
 /// abnormal / critical), so it renders as a NEUTRAL status chip here; the
 /// D3-33 clinical-status hues are owned by the trends surface (Plan 03-05).
 @override final  String? status;
+/// The server's clinical provisional flag, independent of display status.
+@override@JsonKey() final  bool isProvisional;
 /// True iff the patient authored this row (asserter='patient'). Every
 /// timeline source table emits FALSE today (Plan 02 — the four source
 /// tables are clinician-authored); the flag is the Phase-4 seam and the
@@ -309,16 +313,16 @@ _$TimelineEntryCopyWith<_TimelineEntry> get copyWith => __$TimelineEntryCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TimelineEntry&&(identical(other.entryType, entryType) || other.entryType == entryType)&&(identical(other.resourceId, resourceId) || other.resourceId == resourceId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.narrative, narrative) || other.narrative == narrative)&&(identical(other.facilityId, facilityId) || other.facilityId == facilityId)&&(identical(other.status, status) || other.status == status)&&(identical(other.isSelfAuthored, isSelfAuthored) || other.isSelfAuthored == isSelfAuthored)&&(identical(other.isVaulted, isVaulted) || other.isVaulted == isVaulted)&&(identical(other.isVaultMember, isVaultMember) || other.isVaultMember == isVaultMember));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TimelineEntry&&(identical(other.entryType, entryType) || other.entryType == entryType)&&(identical(other.resourceId, resourceId) || other.resourceId == resourceId)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.title, title) || other.title == title)&&(identical(other.narrative, narrative) || other.narrative == narrative)&&(identical(other.facilityId, facilityId) || other.facilityId == facilityId)&&(identical(other.status, status) || other.status == status)&&(identical(other.isProvisional, isProvisional) || other.isProvisional == isProvisional)&&(identical(other.isSelfAuthored, isSelfAuthored) || other.isSelfAuthored == isSelfAuthored)&&(identical(other.isVaulted, isVaulted) || other.isVaulted == isVaulted)&&(identical(other.isVaultMember, isVaultMember) || other.isVaultMember == isVaultMember));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,entryType,resourceId,occurredAt,title,narrative,facilityId,status,isSelfAuthored,isVaulted,isVaultMember);
+int get hashCode => Object.hash(runtimeType,entryType,resourceId,occurredAt,title,narrative,facilityId,status,isProvisional,isSelfAuthored,isVaulted,isVaultMember);
 
 @override
 String toString() {
-  return 'TimelineEntry(entryType: $entryType, resourceId: $resourceId, occurredAt: $occurredAt, title: $title, narrative: $narrative, facilityId: $facilityId, status: $status, isSelfAuthored: $isSelfAuthored, isVaulted: $isVaulted, isVaultMember: $isVaultMember)';
+  return 'TimelineEntry(entryType: $entryType, resourceId: $resourceId, occurredAt: $occurredAt, title: $title, narrative: $narrative, facilityId: $facilityId, status: $status, isProvisional: $isProvisional, isSelfAuthored: $isSelfAuthored, isVaulted: $isVaulted, isVaultMember: $isVaultMember)';
 }
 
 
@@ -329,7 +333,7 @@ abstract mixin class _$TimelineEntryCopyWith<$Res> implements $TimelineEntryCopy
   factory _$TimelineEntryCopyWith(_TimelineEntry value, $Res Function(_TimelineEntry) _then) = __$TimelineEntryCopyWithImpl;
 @override @useResult
 $Res call({
- TimelineEntryType entryType, String resourceId, DateTime? occurredAt, String title, String? narrative, String? facilityId, String? status, bool isSelfAuthored, bool isVaulted, bool isVaultMember
+ TimelineEntryType entryType, String resourceId, DateTime? occurredAt, String title, String? narrative, String? facilityId, String? status, bool isProvisional, bool isSelfAuthored, bool isVaulted, bool isVaultMember
 });
 
 
@@ -346,7 +350,7 @@ class __$TimelineEntryCopyWithImpl<$Res>
 
 /// Create a copy of TimelineEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? entryType = null,Object? resourceId = null,Object? occurredAt = freezed,Object? title = null,Object? narrative = freezed,Object? facilityId = freezed,Object? status = freezed,Object? isSelfAuthored = null,Object? isVaulted = null,Object? isVaultMember = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? entryType = null,Object? resourceId = null,Object? occurredAt = freezed,Object? title = null,Object? narrative = freezed,Object? facilityId = freezed,Object? status = freezed,Object? isProvisional = null,Object? isSelfAuthored = null,Object? isVaulted = null,Object? isVaultMember = null,}) {
   return _then(_TimelineEntry(
 entryType: null == entryType ? _self.entryType : entryType // ignore: cast_nullable_to_non_nullable
 as TimelineEntryType,resourceId: null == resourceId ? _self.resourceId : resourceId // ignore: cast_nullable_to_non_nullable
@@ -355,7 +359,8 @@ as DateTime?,title: null == title ? _self.title : title // ignore: cast_nullable
 as String,narrative: freezed == narrative ? _self.narrative : narrative // ignore: cast_nullable_to_non_nullable
 as String?,facilityId: freezed == facilityId ? _self.facilityId : facilityId // ignore: cast_nullable_to_non_nullable
 as String?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String?,isSelfAuthored: null == isSelfAuthored ? _self.isSelfAuthored : isSelfAuthored // ignore: cast_nullable_to_non_nullable
+as String?,isProvisional: null == isProvisional ? _self.isProvisional : isProvisional // ignore: cast_nullable_to_non_nullable
+as bool,isSelfAuthored: null == isSelfAuthored ? _self.isSelfAuthored : isSelfAuthored // ignore: cast_nullable_to_non_nullable
 as bool,isVaulted: null == isVaulted ? _self.isVaulted : isVaulted // ignore: cast_nullable_to_non_nullable
 as bool,isVaultMember: null == isVaultMember ? _self.isVaultMember : isVaultMember // ignore: cast_nullable_to_non_nullable
 as bool,

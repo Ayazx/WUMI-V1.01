@@ -23,9 +23,20 @@ class _MockClient extends Mock implements SupabaseClient {
   final List<Invocation> calls = <Invocation>[];
 }
 
+class _MockAuth extends Mock implements GoTrueClient {}
+class _MockSession extends Mock implements Session {}
+class _MockUser extends Mock implements User {}
+
 class _FakeBuilder extends Fake implements PostgrestFilterBuilder<dynamic> {
-  _FakeBuilder(this.future);
+  _FakeBuilder(this.future, {this.onHeader});
   final Future<dynamic> future;
+  final void Function(String, String)? onHeader;
+
+  @override
+  PostgrestFilterBuilder<dynamic> setHeader(String name, String value) {
+    onHeader?.call(name, value);
+    return this;
+  }
 
   @override
   Future<R> then<R>(FutureOr<R> Function(dynamic) onValue, {Function? onError}) =>
@@ -96,6 +107,44 @@ void main() {
         payload: jsonEncode({'p_patient_id': 'patient-a', '_patient_id': 'patient-a'}),
         baseVersion: baseline,
       );
+
+  test('a session switch while the replay guard is pending cannot submit the previous payload', () async {
+    String? actor = 'first';
+    final db = OutboxDatabase.forTesting(NativeDatabase.memory(), cipherKey: _key,
+        ownerId: actor, currentUserId: () => actor);
+    final client = _MockClient();
+    final auth = _MockAuth();
+    final session = _MockSession();
+    final user = _MockUser();
+    when(() => client.auth).thenReturn(auth);
+    when(() => auth.currentSession).thenReturn(session);
+    when(() => session.user).thenReturn(user);
+    when(() => session.accessToken).thenReturn('synthetic-first-session');
+    when(() => user.id).thenAnswer((_) => actor!);
+    final dispatched = Completer<void>();
+    final guard = Completer<Map<String, dynamic>>();
+    final operations = <String>[];
+    final headers = <String, String>{};
+    when(() => client.rpc(any(), params: any(named: 'params'))).thenAnswer((call) {
+      operations.add(call.positionalArguments.first as String);
+      dispatched.complete();
+      return _FakeBuilder(guard.future, onHeader: (name, value) => headers[name] = value);
+    });
+    final c = ProviderContainer(overrides: [
+      supabaseClientProvider.overrideWithValue(client),
+      outboxDatabaseProvider.overrideWithValue(db),
+    ]);
+    addTearDown(() async { c.dispose(); await db.close(); });
+    await enqueue(db, 'owner-bound', 7);
+    c.read(outboxReplayServiceProvider);
+    await dispatched.future.timeout(const Duration(seconds: 10));
+    expect(headers['Authorization'], 'Bearer synthetic-first-session');
+    actor = 'second';
+    guard.complete({'status': 'accepted'});
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(operations, ['api_replay_outbox_write']);
+    expect((await db.select(db.outboxEntries).get()).single.status, 'replaying');
+  });
 
   test('production path: accepted verdict calls target then marks applied (H1)', () async {
     final (c, db, client) = await setup({'status': 'accepted', 'current_version': 42});

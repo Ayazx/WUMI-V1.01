@@ -99,6 +99,7 @@ class RecordSharingSection extends ConsumerWidget {
     final current = ref.read(recordSharingProvider).value?.posture;
     if (current == posture) return;
 
+    final verified = ref.read(recentStepUpProvider.notifier).verificationReceipt();
     final password = await _promptStepUpPassword(context);
     if (!context.mounted) return;
     if (password == null || password.isEmpty) return; // cancelled — no change.
@@ -115,7 +116,7 @@ class RecordSharingSection extends ConsumerWidget {
           );
       if (!context.mounted) return;
       // A successful posture change satisfies the AUTH-07 recent-window too.
-      ref.read(recentStepUpProvider.notifier).markVerified();
+      if (!verified()) return;
       messenger.showSnackBar(SnackBar(content: Text(l10n.recordSharingSaved)));
     } catch (e) {
       if (!context.mounted) return;

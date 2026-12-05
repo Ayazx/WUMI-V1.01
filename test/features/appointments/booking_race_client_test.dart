@@ -78,6 +78,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/io_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wumi_health/features/appointments/data/appointment_repository.dart';
 
@@ -144,7 +145,12 @@ DELETE FROM auth.users WHERE id IN ('$kAuthUser','$kDocUser');
       allowFailure: true,
     );
 
+// The widget binding deliberately blocks normal HTTP. Only this opt-in client
+// talks over a real socket, to the fixed loopback stack above.
+class _LocalStackHttp extends HttpOverrides {}
+
 void main() {
+  late IOClient localHttp;
   late SupabaseClient client;
   late String winStart;
   late String winEnd;
@@ -156,6 +162,10 @@ void main() {
   late String repoEnd;
 
   setUpAll(() async {
+    localHttp = IOClient(_LocalStackHttp().createHttpClient(null)
+      ..findProxy = (_) => 'DIRECT');
+    client = SupabaseClient(kHostSupabaseUrl, kLocalPublishableKey,
+        httpClient: localHttp);
     // Re-clean on entry so a killed run self-heals.
     await cleanup();
 
@@ -269,7 +279,6 @@ SELECT ((((now() AT TIME ZONE authz.facility_zone('$kFacility'))::date + 1) + ti
         reason: 'the contested window $winStart is not on the published grid — '
             'the hammer would be N refusals, not a race');
 
-    client = SupabaseClient(kHostSupabaseUrl, kLocalPublishableKey);
     final auth = await client.auth
         .signInWithPassword(email: kEmail, password: kPassword);
     expect(auth.session, isNotNull,
@@ -278,6 +287,7 @@ SELECT ((((now() AT TIME ZONE authz.facility_zone('$kFacility'))::date + 1) + ti
 
   tearDownAll(() async {
     await client.dispose();
+    localHttp.close();
     await cleanup();
   });
 

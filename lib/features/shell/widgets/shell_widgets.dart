@@ -80,7 +80,13 @@ class ShellGlassHeader extends StatelessWidget {
     // dark-primary). Reduced-motion / low-end: flat primary surface.
     final Color start;
     final Color end;
-    if (isDark) {
+    if (colors.primary == AppColorTokens.lagoonAccent) {
+      start = AppColorTokens.lagoonSurface;
+      end = AppColorTokens.lagoonBackground;
+    } else if (colors.primary == AppColorTokens.paperInk) {
+      start = AppColorTokens.paperInk;
+      end = AppColorTokens.lagoonSurface;
+    } else if (isDark) {
       start = AppColorTokens.skyDarkPrimaryDark;
       end = AppColorTokens.skyDarkBackground;
     } else {

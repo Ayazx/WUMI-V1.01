@@ -162,7 +162,13 @@ class _CertificatesWalletBody extends StatelessWidget {
     final border = wumi?.border ?? scheme.outlineVariant;
     final textSecondary = wumi?.textSecondary ?? scheme.onSurfaceVariant;
 
-    final activeCount = certificates.where((c) => c.isActive).length;
+    final now = DateTime.now();
+    final validity = certificates
+        .map((certificate) => certificate.validityAt(now))
+        .toList(growable: false);
+    final activeCount = validity
+        .where((state) => state == CertificateValidity.active)
+        .length;
     final visible = showAll || certificates.length <= maxVisible
         ? certificates
         : certificates.take(maxVisible).toList(growable: false);
@@ -225,6 +231,7 @@ class _CertificatesWalletBody extends StatelessWidget {
                 if (i > 0) Divider(height: 24, color: border),
                 _CertificateWalletItem(
                   certificate: visible[i],
+                  validity: validity[i],
                   qrExpanded: expandedQrIds.contains(visible[i].id),
                   onToggleQr: () => onToggleQr(visible[i].id),
                   onCopyCode: () => onCopyCode(visible[i].verificationCode),
@@ -255,12 +262,14 @@ class _CertificatesWalletBody extends StatelessWidget {
 class _CertificateWalletItem extends StatelessWidget {
   const _CertificateWalletItem({
     required this.certificate,
+    required this.validity,
     required this.qrExpanded,
     required this.onToggleQr,
     required this.onCopyCode,
   });
 
   final MedicalCertificate certificate;
+  final CertificateValidity validity;
   final bool qrExpanded;
   final VoidCallback onToggleQr;
   final VoidCallback onCopyCode;
@@ -279,20 +288,25 @@ class _CertificateWalletItem extends StatelessWidget {
     final IconData statusIcon;
     final String statusLabel;
 
-    if (certificate.isRevoked) {
+    if (validity == CertificateValidity.revoked) {
       statusFg = wumi?.labCritical ?? scheme.error;
       statusBg = isDark
           ? scheme.surface
           : (wumi?.labCriticalBg ?? scheme.errorContainer);
       statusIcon = Symbols.cancel;
       statusLabel = 'Revoked';
-    } else if (certificate.isExpired) {
+    } else if (validity == CertificateValidity.expired) {
       statusFg = wumi?.labAbnormal ?? scheme.tertiary;
       statusBg = isDark
           ? scheme.surface
           : (wumi?.labAbnormalBg ?? scheme.tertiaryContainer);
       statusIcon = Symbols.schedule;
       statusLabel = 'Expired';
+    } else if (validity == CertificateValidity.upcoming) {
+      statusFg = textSecondary;
+      statusBg = scheme.surface;
+      statusIcon = Symbols.event;
+      statusLabel = 'Not yet valid';
     } else {
       statusFg = wumi?.labNormal ?? scheme.primary;
       statusBg = isDark

@@ -63,7 +63,6 @@ class _PharmacyRealtimeSpikeScreenState
   void _append(String line) {
     if (!mounted) return;
     final stamped = '${TimeOfDay.now().format(context)}  $line';
-    debugPrint('[pharmacy-realtime-spike] $stamped');
     setState(() => _log.insert(0, stamped));
   }
 

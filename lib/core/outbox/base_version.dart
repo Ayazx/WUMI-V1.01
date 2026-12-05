@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'package:crypto/crypto.dart' as hash;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../auth/account_scope.dart';
 
 import '../auth/supabase_provider.dart';
 import 'outbox_database.dart';
@@ -44,7 +48,10 @@ Future<int?> _readPatientBaseVersion(
 /// and survive restart on their own.
 class PatientBaseVersionCache extends Notifier<Map<String, int>> {
   @override
-  Map<String, int> build() => const {};
+  Map<String, int> build() {
+    ref.watch(localAccountIdProvider);
+    return const {};
+  }
 
   int forPatient(String patientId) => state[patientId] ?? 0;
 
@@ -61,23 +68,24 @@ final patientBaseVersionProvider =
 /// known good token per patient so a device that goes offline before its next sync still sends a real
 /// baseline instead of 0 (which would bypass compare-and-set). Missing plugin (tests) falls back to
 /// the in-memory value; a device that has never synced cannot have a baseline, and that is documented.
-const _baselineKeyPrefix = 'wumi.outbox.base_version.';
+const _baselineStorage = FlutterSecureStorage(aOptions: AndroidOptions());
 
-Future<int> _persistedBaseVersion(String patientId) async {
+String _baselineKey(String actor, String patientId) =>
+    'wumi.outbox.base_version.${hash.sha256.convert(utf8.encode('$actor/$patientId'))}';
+
+Future<int> _persistedBaseVersion(String actor, String patientId) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    return int.tryParse(prefs.getString(_baselineKeyPrefix + patientId) ?? '') ?? 0;
+    return int.tryParse(await _baselineStorage.read(key: _baselineKey(actor, patientId)) ?? '') ?? 0;
   } catch (_) {
     return 0;
   }
 }
 
-Future<void> _persistBaseVersion(String patientId, int value) async {
+Future<void> _persistBaseVersion(String actor, String patientId, int value) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_baselineKeyPrefix + patientId, value.toString());
+    await _baselineStorage.write(key: _baselineKey(actor, patientId), value: value.toString());
   } catch (_) {
-    // No platform channel in a unit test: the in-memory provider still carries the value.
+    // A platform storage failure leaves the in-memory baseline available.
   }
 }
 
@@ -90,27 +98,37 @@ Future<int> capturePatientBaseVersion(
   required String patientId,
   PatientBaseVersionReader reader = _readPatientBaseVersion,
 }) async {
+  if (patientId.isEmpty) return 0;
+  final String? actor;
+  try {
+    actor = ref.read(localAccountIdProvider);
+  } catch (_) {
+    // The local store may be unavailable before session initialization.
+    return 0;
+  }
+  if (actor == null) return 0;
   var cached =
       ref.read(patientBaseVersionProvider.notifier).forPatient(patientId);
-  if (cached == 0 && patientId.isNotEmpty) {
-    cached = await _persistedBaseVersion(patientId);
+  if (cached == 0) {
+    cached = await _persistedBaseVersion(actor, patientId);
+    if (!ref.mounted || ref.read(localAccountIdProvider) != actor) return 0;
     if (cached > 0) {
       ref
           .read(patientBaseVersionProvider.notifier)
           .setForPatient(patientId, cached);
     }
   }
-  if (!online || patientId.isEmpty) {
+  if (!online) {
     return cached;
   }
 
   try {
     final live = await reader(ref.read(supabaseClientProvider), patientId);
-    if (live != null && live > 0) {
+    if (ref.mounted && ref.read(localAccountIdProvider) == actor && live != null && live > 0) {
       ref
           .read(patientBaseVersionProvider.notifier)
           .setForPatient(patientId, live);
-      await _persistBaseVersion(patientId, live);
+      await _persistBaseVersion(actor, patientId, live);
       return live;
     }
   } catch (_) {
@@ -127,12 +145,14 @@ Future<int?> readLivePatientBaseVersion(
 }) async {
   if (patientId.isEmpty) return null;
   try {
+    final actor = ref.read(localAccountIdProvider);
+    if (actor == null) return null;
     final live = await reader(ref.read(supabaseClientProvider), patientId);
-    if (live != null && live > 0) {
+    if (ref.mounted && ref.read(localAccountIdProvider) == actor && live != null && live > 0) {
       ref
           .read(patientBaseVersionProvider.notifier)
           .setForPatient(patientId, live);
-      await _persistBaseVersion(patientId, live);
+      await _persistBaseVersion(actor, patientId, live);
       return live;
     }
   } catch (_) {

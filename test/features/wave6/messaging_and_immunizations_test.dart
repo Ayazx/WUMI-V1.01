@@ -289,6 +289,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('aggregate conversations require a selected facility and explicitly requested read receipt', (tester) async {
+      final other = CareMessage.fromJson(_careMessageJson(
+        id: 'msg-another', facilityId: 'fac-2', facilityName: 'Other clinic',
+        body: 'Other thread only',
+      ));
+      when(() => mockRepo.listMessages(patientId: null, facilityId: null, limit: 50))
+          .thenAnswer((_) async => [sampleMessages.first, other]);
+      when(() => mockRepo.listMessages(patientId: 'pat-1', facilityId: 'fac-2', limit: 50))
+          .thenAnswer((_) async => [other]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [careMessageRepositoryProvider.overrideWithValue(mockRepo)],
+        child: MaterialApp(theme: _testTheme(Brightness.light), home: const Scaffold(
+          body: SingleChildScrollView(child: CareMessagesThreadCard()),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Other thread only'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Other clinic'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other thread only'), findsOneWidget);
+      expect(find.text(sampleMessages.first.body), findsNothing);
+      verifyNever(() => mockRepo.markMessagesRead(
+        patientId: any(named: 'patientId'), facilityId: any(named: 'facilityId'),
+      ));
+      final read = find.text('Mark conversation as read');
+      await tester.ensureVisible(read);
+      await tester.tap(read);
+      await tester.pumpAndSettle();
+      verify(() => mockRepo.markMessagesRead(patientId: 'pat-1', facilityId: 'fac-2')).called(1);
+    });
+
     testWidgets('renders cleanly at 360x640 in dark theme with zero overflow',
         (tester) async {
       _setMobileViewport(tester);

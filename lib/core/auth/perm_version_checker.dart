@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -72,9 +72,9 @@ Future<void> checkAndRefreshPermVersion(
     }
   } catch (e) {
     // Offline / RPC error / transient auth error — never propagate.
-    debugPrint(
-      '[perm_version] op=staleness_check refusal_code=${e.runtimeType}',
-    );
+    if (kDebugMode) {
+      debugPrint('[perm_version] op=staleness_check refusal_code=${e.runtimeType}');
+    }
   } finally {
     // (6) Always release the breaker so the next check can run.
     breaker.setChecking(false);

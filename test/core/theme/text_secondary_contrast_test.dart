@@ -55,12 +55,14 @@ const _aaText = 4.5;
 const _lightSurfaces = <ThemeVariant, (Color, Color)>{
   ThemeVariant.skyClinical: (AppColorTokens.skySurface, AppColorTokens.skyBackground),
   ThemeVariant.tealNavyGold: (AppColorTokens.tngSurface, AppColorTokens.tngBackground),
+  ThemeVariant.wumiHealth: (AppColorTokens.paperSurface, AppColorTokens.paperBackground),
   ThemeVariant.cyanPeach: (AppColorTokens.cpSurface, AppColorTokens.cpBackground),
 };
 
 const _darkSurfaces = <ThemeVariant, (Color, Color)>{
   ThemeVariant.skyClinical: (AppColorTokens.skyDarkSurface, AppColorTokens.skyDarkBackground),
   ThemeVariant.tealNavyGold: (AppColorTokens.tngDarkSurface, AppColorTokens.tngDarkBackground),
+  ThemeVariant.wumiHealth: (AppColorTokens.lagoonSurface, AppColorTokens.lagoonBackground),
   ThemeVariant.cyanPeach: (AppColorTokens.cpDarkSurface, AppColorTokens.cpDarkBackground),
 };
 

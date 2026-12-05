@@ -1,3 +1,4 @@
+import 'package:wumi_health/core/notifications/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -335,7 +336,8 @@ void main() {
           .thenAnswer((_) async => [_appointment(id: 'a1', start: _instant)]);
 
       final container = ProviderContainer(
-        overrides: [appointmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(container.dispose);
 
@@ -356,7 +358,8 @@ void main() {
       });
 
       final container = ProviderContainer(
-        overrides: [appointmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(container.dispose);
 
@@ -382,7 +385,8 @@ void main() {
       });
 
       final container = ProviderContainer(
-        overrides: [appointmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(container.dispose);
       final sub = container.listen(patientAppointmentsProvider, (_, __) {});
@@ -409,7 +413,8 @@ void main() {
         // retrying)`. Retry is disabled here so the FAILURE is what surfaces
         // rather than the retry machinery.
         retry: (_, __) => null,
-        overrides: [appointmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(container.dispose);
       // An autoDispose provider with no listener is torn down mid-load, and the
@@ -463,7 +468,8 @@ void main() {
       );
       return ProviderScope(
         retry: autoRetry ? null : (_, __) => null,
-        overrides: [appointmentRepositoryProvider.overrideWithValue(repo)],
+        overrides: [notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp.router(
           theme: AppTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

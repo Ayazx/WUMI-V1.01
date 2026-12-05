@@ -178,11 +178,17 @@ SELECT ok(
 SELECT set_config('request.jwt.claims', '{"sub":"96000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 
+RESET ROLE;
+SELECT set_config('test.emergency_password', gen_random_uuid()::text, true);
+UPDATE auth.users SET encrypted_password = extensions.crypt(current_setting('test.emergency_password'), extensions.gen_salt('bf'))
+ WHERE id = '96000000-0000-0000-0000-000000000004';
+SET LOCAL ROLE authenticated;
 SELECT ok(
   public.api_break_glass_access(
     '96000000-0000-0000-0000-0000000000b1',
     'Emergency department presentation requiring full longitudinal chart review',
-    'emergency_treatment'
+    'emergency_treatment',
+    '96000000-0000-0000-0000-0000000000f2', current_setting('test.emergency_password')
   ) IS NOT NULL,
   '(8) Doctor C invokes break-glass access'
 );

@@ -128,8 +128,6 @@ INSERT INTO _gate_allowlist (fn, why) VALUES
    'tenant = the lab org on the caller''s own facility_memberships row, then has_permission(observation.write, v_lab_org)'),
   ('api_arrive_appointment',
    'tenant = v_appt.organization_id of p_appointment_id; the encounter it opens is stamped with the same org'),
-  ('api_break_glass_access',
-   'emergency access is deliberately org-agnostic: has_permission(break_glass.access, NULL); the grant''s facility_id is the caller''s own membership'),
   ('api_cancel_appointment',
    'tenant = v_appt.organization_id of p_appointment_id, then has_permission(appointment.write, …) or has_facility_access(…)'),
   ('api_cancel_service_request',

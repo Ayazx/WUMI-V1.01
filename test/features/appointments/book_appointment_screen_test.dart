@@ -1,3 +1,4 @@
+import 'package:wumi_health/core/notifications/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -429,6 +430,7 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           availabilityRepositoryProvider.overrideWithValue(availability),
+          notificationServiceProvider.overrideWithValue(NotificationService()),
           appointmentRepositoryProvider.overrideWithValue(appointments),
         ],
         child: MaterialApp(
@@ -474,7 +476,8 @@ void main() {
       retry: (_, _) => null,
       overrides: [
         availabilityRepositoryProvider.overrideWithValue(availability),
-        appointmentRepositoryProvider.overrideWithValue(appointments),
+        notificationServiceProvider.overrideWithValue(NotificationService()),
+          appointmentRepositoryProvider.overrideWithValue(appointments),
       ],
       child: MaterialApp.router(
         theme: AppTheme.light,

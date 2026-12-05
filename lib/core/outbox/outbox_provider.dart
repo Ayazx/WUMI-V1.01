@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show Notifier, NotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/account_scope.dart';
 import '../auth/supabase_provider.dart';
 import 'base_version.dart';
 import 'outbox_database.dart';
@@ -39,7 +39,10 @@ class PatientRegisterReplayOutcome {
 class PatientRegisterOutcomesNotifier
     extends Notifier<List<PatientRegisterReplayOutcome>> {
   @override
-  List<PatientRegisterReplayOutcome> build() => const [];
+  List<PatientRegisterReplayOutcome> build() {
+    ref.watch(outboxDatabaseProvider);
+    return const [];
+  }
 
   void record(PatientRegisterReplayOutcome outcome) {
     state = [...state, outcome];
@@ -77,7 +80,8 @@ Future<void> _rebaseLaterWrites(Ref ref, OutboxEntry appliedEntry) async {
 /// ref.onDispose closes the db connection on hot-restart or test teardown.
 @Riverpod(keepAlive: true)
 OutboxDatabase outboxDatabase(Ref ref) {
-  final db = OutboxDatabase();
+  final auth = ref.watch(supabaseClientProvider).auth;
+  final db = OutboxDatabase(ownerId: ref.watch(localAccountIdProvider), currentUserId: () => auth.currentUser?.id);
   ref.onDispose(db.close);
   return db;
 }
@@ -105,8 +109,17 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
   @override
   void build() {
     final supabase = ref.watch(supabaseClientProvider);
+    final db = ref.watch(outboxDatabaseProvider);
+    Future<dynamic> replayRpc(String operation, {required Map<String, dynamic> params}) async {
+      if (!db.sessionScoped) return supabase.rpc(operation, params: params);
+      final session = supabase.auth.currentSession;
+      if (session == null || session.user.id != db.ownerId) throw StateError('Outbox account changed');
+      // Pin this request to the author. AuthHttpClient respects an explicit
+      // Authorization header even if the shared client changes session in flight.
+      return supabase.rpc(operation, params: params).setHeader('Authorization', 'Bearer ${session.accessToken}');
+    }
     _service = OutboxReplayService(
-      outboxDb: ref.watch(outboxDatabaseProvider),
+      outboxDb: db,
       connectivity: Connectivity(),
       // Phase 2 (CR-01/D2-25): replays a queued entry by calling the REAL
       // Supabase SECURITY DEFINER RPC named by entry.operation with the
@@ -116,7 +129,7 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
       // idempotent server-side (idempotencyKey / the consents upsert / the
       // immediate revoke UPDATE), so a retried replay cannot double-apply.
       replayCallback: (entry) async {
-        final db = ref.read(outboxDatabaseProvider);
+        if (!db.activeOwner) return false;
         try {
           // The payload is ciphertext at rest (P-05 / G-26). Plaintext exists
           // only here, in memory, for the duration of one replay attempt.
@@ -135,7 +148,8 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
               ..remove('_patient_id')
               ..['p_request_id'] = entry.idempotencyKey;
             try {
-              final result = await supabase.rpc('api_register_patient', params: regParams);
+              final result = await replayRpc('api_register_patient', params: regParams);
+              if (!ref.mounted || !db.activeOwner) return false;
               if (result is Map) {
                 final status = (result['status'] as String?) ?? '';
                 final idempotentReplay = result['idempotent_replay'] == true;
@@ -185,7 +199,7 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           decoded.remove('_patient_id');
           final params = Map<String, dynamic>.from(decoded);
 
-          final verdict = await supabase.rpc('api_replay_outbox_write', params: {
+          final verdict = await replayRpc('api_replay_outbox_write', params: {
             'p_idempotency_key': entry.idempotencyKey,
             'p_operation': entry.operation,
             'p_payload': params,
@@ -196,10 +210,7 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
             // NOT decide the rule — it only honours the database verdict and
             // keeps the write for the human (dead-letter view).
             await db.markConflict(entry.id);
-            debugPrint(
-              'OutboxReplayServiceNotifier: replay refused with outbox_conflict '
-              'for ${entry.idempotencyKey}; preserved for review',
-            );
+
             return false;
           }
 
@@ -212,14 +223,14 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           // The target RPC compares this baseline against the row it is about to write (R1 CAS).
           // The guard's `pending` row alone is NOT proof of application.
           params['p_base_version'] = baseVersion;
-          await supabase.rpc(entry.operation, params: params);
+          await replayRpc(entry.operation, params: params);
           // Only the target's success proves the mutation applied. The guard's pending row does not.
-          await supabase.rpc('api_mark_outbox_applied', params: {
+          await replayRpc('api_mark_outbox_applied', params: {
             'p_idempotency_key': entry.idempotencyKey,
           });
           // This device's own later queued writes must not conflict with the
           // version change this write just made (MILESTONE 003).
-          await _rebaseLaterWrites(ref, entry);
+          if (ref.mounted && db.activeOwner) await _rebaseLaterWrites(ref, entry);
           return true;
         } on PostgrestException catch (e) {
           if (e.message.contains('outbox_conflict')) {
@@ -231,15 +242,12 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
           // etc.) is NOT retryable — but we still report failure so the
           // entry goes through the normal backoff/dead-letter path rather
           // than being silently dropped as "done".
-          debugPrint(
-            'OutboxReplayServiceNotifier: op=${entry.operation} '
-            'refusal_code=${e.code ?? 'postgrest_error'}',
-          );
+
           return false;
         }
       },
     );
-    _service.start();
+    if (db.activeOwner) _service.start();
     ref.onDispose(_service.dispose);
   }
 

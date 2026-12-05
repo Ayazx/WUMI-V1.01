@@ -62,8 +62,10 @@ part 'patient_appointments_provider.g.dart';
 class PatientAppointments extends _$PatientAppointments {
   @override
   Future<List<Appointment>> build() async {
+    final service = ref.watch(notificationServiceProvider);
+    final active = service.accountGuard();
     final rows = await ref.watch(appointmentRepositoryProvider).listMine();
-    _scheduleResync(rows);
+    if (ref.mounted && active()) _scheduleResync(rows, service, active);
     return rows;
   }
 
@@ -78,14 +80,14 @@ class PatientAppointments extends _$PatientAppointments {
   /// The repository and the service are both read **synchronously, before any
   /// await**, and both are keepAlive — so nothing here touches a `Ref` that
   /// could already be disposed (M-012).
-  void _scheduleResync(List<Appointment> rows) {
+  void _scheduleResync(List<Appointment> rows, NotificationService service, bool Function() active) {
     final repository = ref.read(appointmentRepositoryProvider);
-    final service = ref.read(notificationServiceProvider);
     unawaited(() async {
       try {
         final l10n = reminderL10nForDevice();
         final leads = await repository.reminderLeadMinutes();
         await service.resyncFromAppointments(
+          accountStillActive: active,
           appointments: rows,
           leadMinutes: leads,
           l10n: l10n,
@@ -112,11 +114,13 @@ class PatientAppointments extends _$PatientAppointments {
   /// (UI-SPEC: "Showing the last-loaded list.").
   Future<bool> refresh() async {
     final previous = state.value;
+    final service = ref.read(notificationServiceProvider);
+    final active = service.accountGuard();
     try {
       final rows = await ref.read(appointmentRepositoryProvider).listMine();
-      if (!ref.mounted) return true;
+      if (!ref.mounted || !active()) return true;
       state = AsyncData(rows);
-      _scheduleResync(rows);
+      _scheduleResync(rows, service, active);
       return true;
     } catch (error, stack) {
       if (!ref.mounted) return false;
@@ -206,6 +210,7 @@ class ReminderPreferences extends _$ReminderPreferences {
   }) async {
     final repository = ref.read(appointmentRepositoryProvider);
     final service = ref.read(notificationServiceProvider);
+    final active = service.accountGuard();
     final previous = state.value;
 
     // Optimistic: the chips are already showing the new selection, so the state
@@ -217,7 +222,7 @@ class ReminderPreferences extends _$ReminderPreferences {
       leads,
       errorMessage: l10n.reminderPrefsSaveFailed,
     );
-    if (!ref.mounted) return result;
+    if (!ref.mounted || !active()) return result;
 
     if (!result.saved) {
       if (previous != null) state = AsyncData(previous);
@@ -232,6 +237,7 @@ class ReminderPreferences extends _$ReminderPreferences {
           (Object _) => const <Appointment>[],
         );
     await service.resyncFromAppointments(
+      accountStillActive: active,
       appointments: rows,
       leadMinutes: result.leadMinutes,
       l10n: l10n,

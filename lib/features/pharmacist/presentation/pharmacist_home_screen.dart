@@ -5,18 +5,18 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/l10n/app_date_format.dart';
 import '../../../core/routing/route_names.dart';
-import '../../../core/theme/app_color_tokens.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../core/widgets/fresh_row_marker.dart';
 import '../../../core/widgets/inbox_kit.dart';
 import '../../../core/widgets/priority_chip.dart';
 import '../../../core/widgets/reconnecting_banner.dart';
-import '../../../core/widgets/soon_pill.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../analytics/widgets/role_analytics_panel.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../shell/widgets/shell_widgets.dart';
+import '../../shell/widgets/staff_task_tile.dart';
+import '../../clinician/orders/domain/service_order.dart' show OrderPriority;
 import '../data/pharmacy_inbox_repository.dart';
 import '../domain/pharmacy_inbox.dart';
 import '../providers/pharmacy_inbox_provider.dart';
@@ -163,9 +163,6 @@ class _PharmacistHomeScreenState extends ConsumerState<PharmacistHomeScreen> {
         ShellGlassHeader(
           greeting: l10n.shellGreeting(name),
           roleLabel: l10n.rolePharmacist,
-          action: _NotificationBell(
-            label: l10n.pharmacyInboxNotificationsLabel,
-          ),
         ),
         Expanded(
           child: Stack(
@@ -225,21 +222,7 @@ class _PharmacistHomeScreenState extends ConsumerState<PharmacistHomeScreen> {
 // Honest per UI-SPEC §5 / the DF-76 honesty rule: NOT a button (no dead tap) and NO
 // unread dot (no notification read wired this phase) — a decorative icon with an
 // announced "Notifications — coming soon" semantic.
-class _NotificationBell extends StatelessWidget {
-  const _NotificationBell({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      child: const Icon(Symbols.notifications, color: AppColorTokens.white),
-    );
-  }
-}
-
-// ── The scrollable inbox body (stat tiles + attention strip + lanes + Inventory) ─
+// ── The scrollable inbox body (stat tiles + attention strip + lanes) ─
 class _InboxBody extends StatelessWidget {
   const _InboxBody({
     required this.inbox,
@@ -260,6 +243,7 @@ class _InboxBody extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final dimens = context.wumiDimens;
 
+    final routine = inbox.newScripts.where((row) => row.priority == OrderPriority.routine).toList();
     return ListView(
       controller: controller,
       // AlwaysScrollable so pull-to-refresh fires even on a short list (M-029).
@@ -280,10 +264,11 @@ class _InboxBody extends StatelessWidget {
         if (inbox.isEmpty)
           const _PharmacyInboxEmpty()
         else ...[
-          InboxLane<PharmacyScriptRow>(
+          if (routine.isNotEmpty)
+            InboxLane<PharmacyScriptRow>(
             label: l10n.pharmacyInboxLaneNew,
             icon: Symbols.inbox,
-            rows: inbox.newScripts,
+            rows: routine,
             emptyText: l10n.pharmacyInboxEmptyTitle,
             rowBuilder: (row) => _InboxRow(
               row: row,
@@ -340,9 +325,11 @@ class _InboxBody extends StatelessWidget {
           ],
         ],
         SizedBox(height: dimens.md),
-        // DF-76 — the Inventory feature is deferred (not excluded, D6-32). An HONEST
-        // disabled "Coming later" tile: no tap affordance at all (not a dead tap).
-        const _InventoryComingLaterTile(),
+        StaffTaskTile(
+          icon: Symbols.prescriptions,
+          label: l10n.navPrescriptions,
+          onTap: () => context.go(RouteNames.pharmacistPrescriptions),
+        ),
         SizedBox(height: dimens.md),
         const RoleAnalyticsPanel(roleView: 'pharmacy', silentOnError: true),
       ],
@@ -638,53 +625,6 @@ class _InboxRow extends StatelessWidget {
 
 // Priority chip: now the shared `PriorityChip` (core/widgets/priority_chip.dart)
 // — D7-34 / DF-90 consolidation of the seven identical copies.
-
-// ── The DF-76 honest "Inventory — Coming later" tile (non-interactive) ─────────
-class _InventoryComingLaterTile extends StatelessWidget {
-  const _InventoryComingLaterTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final dimens = context.wumiDimens;
-    final colors = context.wumiColors;
-    // No InkWell / no onTap — a genuinely disabled affordance (DF-76: honest, not a
-    // dead tap). textSecondary + a "Coming later" chip announce it is not yet built.
-    return Semantics(
-      label:
-          '${l10n.pharmacyInboxInventory} — ${l10n.pharmacyInboxComingLater}',
-      child: Card(
-        margin: EdgeInsetsDirectional.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(dimens.radiusMd),
-          side: BorderSide(color: colors.border),
-        ),
-        child: Padding(
-          padding: EdgeInsetsDirectional.all(dimens.md),
-          child: Row(
-            children: [
-              Icon(Symbols.inventory_2, size: 22, color: colors.textSecondary),
-              SizedBox(width: dimens.sm),
-              Expanded(
-                child: Text(
-                  l10n.pharmacyInboxInventory,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-                ),
-              ),
-              // The shared `SoonPill` (core/widgets/soon_pill.dart). The private
-              // `_ComingLaterChip` this replaces was byte-identical to the shell
-              // quick-action card's `_SoonPill` — same container, same tokens,
-              // same text style, two names, so no name-based sweep paired them.
-              SoonPill(label: l10n.pharmacyInboxComingLater),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ── Empty / error / skeleton states (cloned from the labs kit) ─────────────────
 class _PharmacyInboxEmpty extends StatelessWidget {

@@ -43,6 +43,13 @@ abstract final class AppTheme {
     final Color onPrimary = colorScheme.onPrimary;
     final Color primary = colorScheme.primary;
 
+    final website = variant == ThemeVariant.wumiHealth;
+    final appBarInk = website || isDark ? colorScheme.onSurface : onPrimary;
+    final action = website ? AppColorTokens.lagoonAccent : primary;
+    final onAction = website ? AppColorTokens.lagoonOnAccent : onPrimary;
+    final disabled = isDark ? AppColorTokens.websiteDarkDisabled : AppColorTokens.websiteLightDisabled;
+    final focus = website && !isDark ? AppColorTokens.websiteFocusLight : primary;
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
@@ -57,25 +64,35 @@ abstract final class AppTheme {
       // in DARK (the dark `primary` is a bright cyan that reads too loud as a
       // full-width band — founder 2026-06-22). Flat (elevation 0), DESIGN-SYSTEM §5.
       appBarTheme: AppBarTheme(
-        backgroundColor: isDark ? colorScheme.surface : primary,
-        foregroundColor: isDark ? colorScheme.onSurface : onPrimary,
+        backgroundColor: website ? background : isDark ? colorScheme.surface : primary,
+        foregroundColor: appBarInk,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: textTheme.titleLarge
-            ?.copyWith(color: isDark ? colorScheme.onSurface : onPrimary),
+            ?.copyWith(color: appBarInk),
       ),
 
       // ElevatedButton (primary) — primary bg, onPrimary fg, 52 dp, full-width.
+      filledButtonTheme: website ? FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: action,
+          foregroundColor: onAction,
+          disabledBackgroundColor: disabled,
+          disabledForegroundColor: wumiColors.textSecondary,
+        ),
+      ) : null,
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: onPrimary,
+          backgroundColor: action,
+          foregroundColor: onAction,
+          disabledBackgroundColor: website ? disabled : null,
+          disabledForegroundColor: website ? wumiColors.textSecondary : null,
           minimumSize: const Size(double.infinity, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
           ),
           textStyle: textTheme.labelLarge?.copyWith(
-            color: onPrimary,
+            color: onAction,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -108,30 +125,30 @@ abstract final class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
-          borderSide: BorderSide(color: wumiColors.textSecondary.withAlpha(80)),
+          borderSide: BorderSide(color: website ? colorScheme.outline : wumiColors.textSecondary.withAlpha(80)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
-          borderSide: BorderSide(color: wumiColors.textSecondary.withAlpha(80)),
+          borderSide: BorderSide(color: website ? colorScheme.outline : wumiColors.textSecondary.withAlpha(80)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
-          borderSide: BorderSide(color: primary, width: 2),
+          borderSide: BorderSide(color: focus, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
-          borderSide: const BorderSide(color: AppColorTokens.errorRed),
+          borderSide: BorderSide(color: colorScheme.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WumiDimens.defaults.radiusMd),
-          borderSide: const BorderSide(color: AppColorTokens.errorRed, width: 2),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
         ),
         labelStyle: textTheme.bodyMedium,
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: wumiColors.textSecondary,
         ),
         errorStyle: textTheme.bodySmall?.copyWith(
-          color: AppColorTokens.errorRed,
+          color: colorScheme.error,
         ),
         errorMaxLines: 3,
       ),
@@ -188,11 +205,11 @@ abstract final class AppTheme {
     );
   }
 
-  /// The default (Sky Clinical) light theme — backward-compat for any Phase-0
+  /// The legacy Sky Clinical light theme — backward-compat for any Phase-0
   /// code still referencing `AppTheme.light`.
   static ThemeData get light => forVariant(ThemeVariant.skyClinical);
 
-  /// The default (Sky Clinical) dark theme — backward-compat for any Phase-0
+  /// The legacy Sky Clinical dark theme — backward-compat for any Phase-0
   /// code still referencing `AppTheme.dark`.
   static ThemeData get dark =>
       forVariant(ThemeVariant.skyClinical, brightness: Brightness.dark);
@@ -200,6 +217,8 @@ abstract final class AppTheme {
   /// The scaffold `background` token for [variant] (not a `ColorScheme` role).
   static Color _backgroundFor(ThemeVariant variant, bool isDark) {
     switch (variant) {
+      case ThemeVariant.wumiHealth:
+        return isDark ? AppColorTokens.lagoonBackground : AppColorTokens.paperBackground;
       case ThemeVariant.skyClinical:
         return isDark
             ? AppColorTokens.skyDarkBackground

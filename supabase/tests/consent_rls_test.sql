@@ -393,8 +393,13 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"c0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+RESET ROLE;
+SELECT set_config('test.emergency_password', gen_random_uuid()::text, true);
+UPDATE auth.users SET encrypted_password = extensions.crypt(current_setting('test.emergency_password'), extensions.gen_salt('bf'))
+ WHERE id = 'c0000000-0000-0000-0000-000000000004';
+SET LOCAL ROLE authenticated;
 SELECT lives_ok(
-  $$SELECT public.api_break_glass_access('10000000-0000-0000-0000-000000000001', 'genuine emergency access needed for care')$$,
+  $$SELECT public.api_break_glass_access('10000000-0000-0000-0000-000000000001', 'genuine emergency access needed for care', 'emergency_treatment', 'd0000000-0000-0000-0000-000000000001', current_setting('test.emergency_password'))$$,
   '(20) CONSENT-05 bgDoctor with a valid reason succeeds — creates a time-boxed break-glass grant'
 );
 

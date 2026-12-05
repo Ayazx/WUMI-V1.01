@@ -1,3 +1,4 @@
+import 'package:wumi_health/core/auth/account_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wumi_health/features/admin/presentation/widgets/step_up_dialog.dart';
@@ -14,6 +15,17 @@ import 'package:wumi_health/features/admin/presentation/widgets/step_up_dialog.d
 //   • the 5-minute limit + its exact boundary — via the pure isWithinWindow();
 //   • the close-app → re-prompt behaviour — via a fresh ProviderContainer
 //     (a new container models a relaunched process: state starts at null).
+class _FixtureActor extends LocalAccountId {
+  @override
+  String? build() => 'first';
+
+  void switchTo(String? actor) => state = actor;
+}
+
+ProviderContainer fixture() => ProviderContainer(overrides: [
+  localAccountIdProvider.overrideWith(_FixtureActor.new),
+]);
+
 void main() {
   group('RecentStepUp window (D-39)', () {
     test('window is exactly 5 minutes', () {
@@ -63,8 +75,22 @@ void main() {
     });
 
     group('provider lifecycle (engages on verify; cleared on app restart)', () {
+      test('direct account replacement clears the window and rejects old receipts', () {
+        final c = fixture();
+        addTearDown(c.dispose);
+        final actor = c.read(localAccountIdProvider.notifier) as _FixtureActor;
+        final timer = c.read(recentStepUpProvider.notifier);
+        final receipt = timer.verificationReceipt();
+        expect(receipt(), isTrue);
+        actor.switchTo('second');
+        expect(c.read(recentStepUpProvider.notifier).isFresh, isFalse);
+        expect(receipt(), isFalse);
+        actor.switchTo(null);
+        expect(c.read(recentStepUpProvider.notifier).verificationReceipt()(), isFalse);
+      });
+
       test('a fresh container (= cold app start) is NOT fresh', () {
-        final container = ProviderContainer();
+        final container = fixture();
         addTearDown(container.dispose);
         // Nothing recorded in this process → the next privileged action prompts.
         expect(container.read(recentStepUpProvider.notifier).isFresh, isFalse);
@@ -74,15 +100,15 @@ void main() {
       test(
           'markVerified() makes the window fresh; a NEW container does not '
           'inherit it (the window is per-process → cleared on restart)', () {
-        final c1 = ProviderContainer();
+        final c1 = fixture();
         addTearDown(c1.dispose);
-        c1.read(recentStepUpProvider.notifier).markVerified();
+        c1.read(recentStepUpProvider.notifier).verificationReceipt()();
         expect(c1.read(recentStepUpProvider.notifier).isFresh, isTrue);
         expect(c1.read(recentStepUpProvider), isNotNull);
 
         // A separate container models a relaunched app: state starts null again,
         // so the gate re-prompts — exactly the close-app-without-signout case.
-        final c2 = ProviderContainer();
+        final c2 = fixture();
         addTearDown(c2.dispose);
         expect(c2.read(recentStepUpProvider.notifier).isFresh, isFalse);
       });

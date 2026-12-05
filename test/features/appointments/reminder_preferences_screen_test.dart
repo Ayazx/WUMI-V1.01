@@ -71,6 +71,8 @@ class _LadderGateway implements NotificationGateway {
   @override
   Future<void> cancel(int id) async {}
   @override
+  Future<void> cancelAll() async {}
+  @override
   Future<void> schedule(PlannedReminder reminder, {required bool exact}) async {}
 }
 

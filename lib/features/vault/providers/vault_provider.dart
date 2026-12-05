@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/auth/biometric_service.dart';
 import '../../../core/auth/supabase_provider.dart';
+import '../../../core/auth/account_scope.dart';
 import '../../auth/providers/biometric_provider.dart' show biometricServiceProvider;
 import '../../timeline/providers/timeline_provider.dart';
 import '../data/vault_repository.dart';
@@ -13,7 +14,7 @@ part 'vault_provider.g.dart';
 /// [consentRepositoryProvider]/[timelineRepositoryProvider].
 @Riverpod(keepAlive: true)
 VaultRepository vaultRepository(Ref ref) =>
-    VaultRepository(ref.watch(supabaseClientProvider));
+    VaultRepository(ref.watch(supabaseClientProvider), ownerId: ref.watch(localAccountIdProvider));
 
 /// The immutable state of the Vault surface (UI-SPEC §9).
 ///
@@ -110,9 +111,11 @@ class VaultNotifier extends _$VaultNotifier {
     required String errorMessage,
     required String offlineMessage,
   }) async {
-    final available = await ref.read(biometricServiceProvider).isAvailable();
-    if (!available) return BiometricResult.failed;
-    final result = await ref.read(biometricServiceProvider).authenticate(
+    final repo = ref.read(vaultRepositoryProvider);
+    final service = ref.read(biometricServiceProvider);
+    final available = await service.isAvailable();
+    if (!available || !ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return BiometricResult.failed;
+    final result = await service.authenticate(
           reason,
           biometricOnly: true,
         );
@@ -120,8 +123,8 @@ class VaultNotifier extends _$VaultNotifier {
 
     // Biometric proved the device-owner; now release the stored PIN and verify it
     // server-side (the grant is minted ONLY by the PIN-verified unlock — DF-49).
-    final storedPin = await ref.read(vaultRepositoryProvider).readStoredPin();
-    if (!ref.mounted) return BiometricResult.failed;
+    final storedPin = await repo.readStoredPin();
+    if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return BiometricResult.failed;
     if (storedPin == null || storedPin.isEmpty) {
       // Biometric enabled but no PIN stored on THIS device → fall to the keypad.
       return BiometricResult.failed;
@@ -140,7 +143,7 @@ class VaultNotifier extends _$VaultNotifier {
     } on VaultException {
       // The stored PIN no longer verifies (e.g. changed on another device) or the
       // account is locked → clear the stale copy and fall to the keypad.
-      await ref.read(vaultRepositoryProvider).clearStoredPin();
+      await repo.clearStoredPin();
       return BiometricResult.failed;
     }
   }
@@ -182,7 +185,8 @@ class VaultNotifier extends _$VaultNotifier {
     required String offlineMessage,
     String? needsProofMessage,
   }) async {
-    await ref.read(vaultRepositoryProvider).setPin(
+    final repo = ref.read(vaultRepositoryProvider);
+    await repo.setPin(
           pin,
           currentPin: currentPin,
           accountPassword: accountPassword,
@@ -190,8 +194,9 @@ class VaultNotifier extends _$VaultNotifier {
           offlineMessage: offlineMessage,
           needsProofMessage: needsProofMessage,
         );
+    if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return;
     if (enableBiometric) {
-      await ref.read(vaultRepositoryProvider).storePinForBiometric(pin);
+      await repo.storePinForBiometric(pin);
     }
     if (!ref.mounted) return;
     state = AsyncData(_state.copyWith(pinSet: true, clearError: true));
@@ -209,9 +214,10 @@ class VaultNotifier extends _$VaultNotifier {
     required String errorMessage,
     required String offlineMessage,
   }) async {
+    final repo = ref.read(vaultRepositoryProvider);
     final current = _state;
     try {
-      final expires = await ref.read(vaultRepositoryProvider).unlock(
+      final expires = await repo.unlock(
             pin: pin,
             method: method,
             attemptsAlreadyFailed: current.failedPinAttempts,
@@ -221,7 +227,7 @@ class VaultNotifier extends _$VaultNotifier {
             errorMessage: errorMessage,
             offlineMessage: offlineMessage,
           );
-      if (!ref.mounted) return;
+      if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return;
       // Correct PIN → reset the counter + flip to unlocked, then load the list.
       state = AsyncData(_state.copyWith(
         unlock: VaultUnlockState(
@@ -239,7 +245,7 @@ class VaultNotifier extends _$VaultNotifier {
       // re-refetches after marking the tapped item revealed; harmless overlap.
       if (ref.mounted) ref.invalidate(timelineProvider);
     } on VaultException catch (e) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return;
       if (e.triesLeft != null) {
         // A plain wrong PIN — the only failure carrying a tries-left count.
         // Store the remaining tries so the gate composes the localized "N tries
@@ -268,18 +274,19 @@ class VaultNotifier extends _$VaultNotifier {
     required String errorMessage,
     required String offlineMessage,
   }) async {
+    final repo = ref.read(vaultRepositoryProvider);
     final current = _state;
     if (!current.isUnlocked) return;
     state = AsyncData(current.copyWith(loadingItems: true, clearError: true));
     try {
-      final items = await ref.read(vaultRepositoryProvider).loadItems(
+      final items = await repo.loadItems(
             errorMessage: errorMessage,
             offlineMessage: offlineMessage,
           );
-      if (!ref.mounted) return;
+      if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return;
       state = AsyncData(_state.copyWith(items: items));
     } on VaultException catch (e) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || !identical(repo, ref.read(vaultRepositoryProvider))) return;
       state = AsyncData(_state.copyWith(error: e.message));
     }
   }

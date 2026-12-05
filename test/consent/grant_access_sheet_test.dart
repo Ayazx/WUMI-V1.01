@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wumi_health/core/auth/account_scope.dart';
 import 'package:wumi_health/core/outbox/base_version.dart';
 import 'package:wumi_health/core/outbox/outbox_database.dart';
 import 'package:wumi_health/core/outbox/outbox_entries.dart';
@@ -39,6 +41,13 @@ import 'package:wumi_health/l10n/app_localizations.dart';
 //
 // Repositories are mocked (mocktail) so no live Supabase/network call is made
 // — the SAME conventions as consent_list_screen_test.dart.
+
+const _accountId = 'grant-sheet-test-account';
+
+class _SignedInAccount extends LocalAccountId {
+  @override
+  String build() => _accountId;
+}
 
 class _MockConsentRepository extends Mock implements ConsentRepository {}
 
@@ -463,6 +472,9 @@ void main() {
       () async {
         final db = OutboxDatabase.forTesting(
           NativeDatabase.memory(logStatements: false),
+          ownerId: _accountId,
+          currentUserId: () => _accountId,
+          cipherKey: SecretKey(List<int>.generate(32, (index) => index)),
         );
         addTearDown(db.close);
 
@@ -470,6 +482,7 @@ void main() {
           overrides: [
             consentRepositoryProvider.overrideWithValue(consentRepo),
             patientRepositoryProvider.overrideWithValue(patientRepo),
+            localAccountIdProvider.overrideWith(_SignedInAccount.new),
             outboxDatabaseProvider.overrideWithValue(db),
           ],
         );

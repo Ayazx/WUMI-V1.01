@@ -67,13 +67,14 @@ class _CareMessagesThreadCardState
   CareMessageCategory _selectedCategory = CareMessageCategory.general;
   bool _submitting = false;
   String? _composerError;
-  bool _markedReadOnce = false;
+  bool _markingRead = false;
+  String? _readError;
 
   CareMessagesQuery get _query => (
-        patientId: widget.patientId,
-        facilityId: widget.facilityId,
-        limit: widget.limit,
-      );
+    patientId: widget.patientId,
+    facilityId: widget.facilityId,
+    limit: widget.limit,
+  );
 
   @override
   void dispose() {
@@ -82,28 +83,32 @@ class _CareMessagesThreadCardState
   }
 
   Future<void> _markReadIfNeeded(List<CareMessage> messages) async {
-    if (_markedReadOnce || messages.isEmpty) return;
-    final hasUnread = messages.any(
-      (m) => m.isUnreadFor(viewerIsPatient: widget.viewerIsPatient),
-    );
-    if (!hasUnread) return;
-
-    final resolvedPatientId = widget.patientId ?? messages.last.patientId;
-    final resolvedFacilityId = widget.facilityId ?? messages.last.facilityId;
-    if (resolvedPatientId.isEmpty || resolvedFacilityId.isEmpty) return;
-
-    _markedReadOnce = true;
+    if (_markingRead || messages.isEmpty) return;
+    final patient = widget.patientId;
+    final facility = widget.facilityId;
+    if (patient == null || facility == null) return;
+    setState(() {
+      _markingRead = true;
+      _readError = null;
+    });
     try {
-      await ref.read(careMessageRepositoryProvider).markMessagesRead(
-            patientId: resolvedPatientId,
-            facilityId: resolvedFacilityId,
-          );
+      await ref
+          .read(careMessageRepositoryProvider)
+          .markMessagesRead(patientId: patient, facilityId: facility);
+      if (mounted) ref.invalidate(careMessagesProvider(_query));
     } catch (_) {
-      // Best-effort read receipt; never disrupt viewing the thread.
+      if (mounted) {
+        setState(
+          () => _readError = 'Could not update read status. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _markingRead = false);
     }
   }
 
   Future<void> _handleSend(List<CareMessage> existingMessages) async {
+    if (_submitting) return;
     final trimmed = _bodyController.text.trim();
     if (trimmed.length < 2) {
       setState(() {
@@ -118,9 +123,11 @@ class _CareMessagesThreadCardState
       return;
     }
 
-    final resolvedPatientId = widget.patientId ??
+    final resolvedPatientId =
+        widget.patientId ??
         (existingMessages.isNotEmpty ? existingMessages.last.patientId : '');
-    final resolvedFacilityId = widget.facilityId ??
+    final resolvedFacilityId =
+        widget.facilityId ??
         (existingMessages.isNotEmpty ? existingMessages.last.facilityId : '');
 
     if (resolvedPatientId.isEmpty || resolvedFacilityId.isEmpty) {
@@ -146,7 +153,9 @@ class _CareMessagesThreadCardState
       if (widget.onSendMessage != null) {
         await widget.onSendMessage!(payload);
       } else {
-        await ref.read(careMessageRepositoryProvider).sendMessage(
+        await ref
+            .read(careMessageRepositoryProvider)
+            .sendMessage(
               patientId: payload.patientId,
               facilityId: payload.facilityId,
               body: payload.body,
@@ -193,9 +202,44 @@ class _CareMessagesThreadCardState
         if (messages.isEmpty && widget.silentOnError) {
           return const SizedBox.shrink();
         }
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _markReadIfNeeded(messages);
-        });
+        if (widget.patientId == null || widget.facilityId == null) {
+          // The aggregate RPC can return several facilities. Replies and read
+          // receipts must always name the conversation the patient selected.
+          final threads = <(String, String), String>{
+            for (final message in messages)
+              if (message.patientId.isNotEmpty && message.facilityId.isNotEmpty)
+                (message.patientId, message.facilityId):
+                    message.displayFacilityName,
+          };
+          return Padding(
+            padding: widget.margin,
+            child: Card(
+              child: Column(
+                children: [
+                  const ListTile(title: Text('Care messages')),
+                  if (threads.isEmpty)
+                    const ListTile(title: Text('No conversations yet.')),
+                  for (final thread in threads.entries)
+                    ExpansionTile(
+                      key: ValueKey(thread.key),
+                      title: Text(thread.value),
+                      children: [
+                        CareMessagesThreadCard(
+                          patientId: thread.key.$1,
+                          facilityId: thread.key.$2,
+                          facilityName: thread.value,
+                          viewerIsPatient: widget.viewerIsPatient,
+                          showComposer: widget.showComposer,
+                          limit: widget.limit,
+                          onSendMessage: widget.onSendMessage,
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
         return Padding(
           padding: widget.margin,
           child: WumiAnimatedEntrance(
@@ -309,6 +353,15 @@ class _CareMessagesThreadCardState
                   ],
                 ],
               ),
+            if (_readError != null)
+              Semantics(liveRegion: true, child: Text(_readError!)),
+            if (unreadCount > 0)
+              TextButton(
+                onPressed: _markingRead
+                    ? null
+                    : () => _markReadIfNeeded(messages),
+                child: const Text('Mark conversation as read'),
+              ),
             if (widget.showComposer) ...[
               const SizedBox(height: 14),
               Divider(height: 1, color: border),
@@ -341,11 +394,7 @@ class _CareMessagesThreadCardState
             ),
             child: Row(
               children: [
-                Icon(
-                  Symbols.error,
-                  size: 16,
-                  color: scheme.onErrorContainer,
-                ),
+                Icon(Symbols.error, size: 16, color: scheme.onErrorContainer),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -467,8 +516,9 @@ class _CareMessageBubble extends StatelessWidget {
     final border = wumi?.border ?? scheme.outlineVariant;
 
     final isMine = message.isMine;
-    final bubbleBg =
-        isMine ? scheme.primaryContainer : scheme.surfaceContainerHighest;
+    final bubbleBg = isMine
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHighest;
     final bubbleFg = isMine ? scheme.onPrimaryContainer : scheme.onSurface;
     final metaFg = isMine
         ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
@@ -476,7 +526,10 @@ class _CareMessageBubble extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxBubbleWidth = (constraints.maxWidth * 0.88).clamp(160.0, 480.0);
+        final maxBubbleWidth = (constraints.maxWidth * 0.88).clamp(
+          160.0,
+          480.0,
+        );
         return Align(
           alignment: isMine
               ? AlignmentDirectional.centerEnd
@@ -559,8 +612,9 @@ class _CareMessageBubble extends StatelessWidget {
                                   : Symbols.done,
                               size: 14,
                               color: metaFg,
-                              semanticLabel:
-                                  message.isReadByCounterpart ? 'Read' : 'Sent',
+                              semanticLabel: message.isReadByCounterpart
+                                  ? 'Read'
+                                  : 'Sent',
                             ),
                             const SizedBox(width: 2),
                             Text(

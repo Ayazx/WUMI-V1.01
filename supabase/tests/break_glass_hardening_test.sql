@@ -54,11 +54,17 @@ SELECT throws_ok(
 );
 
 -- (3) Valid break-glass creates grant with reason_code
+RESET ROLE;
+SELECT set_config('test.emergency_password', gen_random_uuid()::text, true);
+UPDATE auth.users SET encrypted_password = extensions.crypt(current_setting('test.emergency_password'), extensions.gen_salt('bf'))
+ WHERE id = '92000000-0000-0000-0000-000000000003';
+SET LOCAL ROLE authenticated;
 SELECT set_config('test.grant_id',
   public.api_break_glass_access(
     '92000000-0000-0000-0000-0000000000b1',
     'Unconscious trauma patient in triage requiring immediate allergy check',
-    'patient_incapacitated'
+    'patient_incapacitated',
+    '92000000-0000-0000-0000-0000000000f1', current_setting('test.emergency_password')
   )::text, true);
 
 SELECT ok(

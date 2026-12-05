@@ -59,15 +59,24 @@ const String kLocalServiceRoleKey =
 ///
 /// Call this FIRST in every `patrolTest(...)` body, before any `$.pump*`.
 Future<void> bootWumiHealthApp(PatrolIntegrationTester $) async {
+  final url = AppConfig.supabaseUrl.isNotEmpty
+      ? AppConfig.supabaseUrl
+      : kLocalSupabaseUrl;
+  final target = Uri.tryParse(url);
+  const allowedHosts = {'localhost', '127.0.0.1', '::1', '10.0.2.2'};
+  if (target == null ||
+      !{'http', 'https'}.contains(target.scheme) ||
+      target.userInfo.isNotEmpty ||
+      !allowedHosts.contains(target.host)) {
+    throw StateError('Patrol account fixtures require a local Supabase URL.');
+  }
   // Guard against Supabase.initialize being called twice if a future test
   // file imports this helper more than once in the same isolate (Patrol runs
   // each Dart test file in its own instrumentation, so this is normally a
   // no-op, but stay defensive).
   try {
     await Supabase.initialize(
-      url: AppConfig.supabaseUrl.isNotEmpty
-          ? AppConfig.supabaseUrl
-          : kLocalSupabaseUrl,
+      url: url,
       publishableKey: AppConfig.supabasePublishableKey,
       authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()),
     );

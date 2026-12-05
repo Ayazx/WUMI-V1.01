@@ -67,8 +67,20 @@ class ColumnCipher {
   /// encrypt/decrypt round-trip without requiring a real
   /// [flutter_secure_storage] platform channel.  Pass [null] (default) in
   /// production — the key is read from / written to Keystore/Keychain.
-  static Future<SecretKey> getOrCreateKey({SecretKey? overrideKey}) async {
-    if (overrideKey != null) return overrideKey;
+  static Future<SecretKey> getOrCreateKey({SecretKey? overrideKey}) {
+    if (overrideKey != null) return Future.value(overrideKey);
+    return _serializeKeyAccess(_readOrCreateKey);
+  }
+
+  static Future<void> _keyAccess = Future<void>.value();
+
+  static Future<T> _serializeKeyAccess<T>(Future<T> Function() work) {
+    final result = _keyAccess.then((_) => work());
+    _keyAccess = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  static Future<SecretKey> _readOrCreateKey() async {
 
     final stored = await _storage.read(key: _keyName);
     if (stored != null) {
@@ -217,11 +229,5 @@ class ColumnCipher {
   ///   "Logout not clearing secure storage" — ENGINEERING.md §11 named defect fix.
   ///   AUDIT-04: data purge on logout.
   ///
-  /// Note: [deleteAll] clears ALL keys stored by [flutter_secure_storage],
-  /// including auth tokens.  Call this once from the logout handler after
-  /// Supabase signOut() has completed (Phase 1 wires the call site).
-  static Future<void> deleteKeyOnLogout() async {
-    // Purge on logout — makes old ciphertext permanently unreadable (ENGINEERING.md §11)
-    await _storage.deleteAll();
-  }
+  static Future<void> deleteKeyOnLogout() => _serializeKeyAccess(() => _storage.delete(key: _keyName));
 }

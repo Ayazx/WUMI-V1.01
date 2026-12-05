@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'outbox_database.dart';
 
@@ -50,6 +49,7 @@ class OutboxReplayService {
 
   StreamSubscription<List<ConnectivityResult>>? _subscription;
   bool _draining = false;
+  bool _disposed = false;
 
   /// When [true], the service acts as if the device is offline — drain calls
   /// are skipped even when connectivity_plus reports online (D-16 / SC#5
@@ -69,37 +69,26 @@ class OutboxReplayService {
   void start() {
     _subscription = _connectivity.onConnectivityChanged.listen(
       _onConnectivityChanged,
-      onError: (Object err) {
-        debugPrint('OutboxReplayService: connectivity stream error — $err');
-      },
+      onError: (Object _) {},
     );
 
     // Recovery MUST complete before the first drain pass so the recovered
     // rows are visible to it (dequeueNext only selects 'pending'), then
     // check current connectivity — device may already be online.
-    _outboxDb.recoverStrandedReplaying().then((recovered) {
-      if (recovered > 0) {
-        debugPrint(
-          'OutboxReplayService: recovered $recovered entr'
-          '${recovered == 1 ? 'y' : 'ies'} stranded in replaying status by a '
-          'previous process (WR-06)',
-        );
-      }
-      return _connectivity.checkConnectivity();
-    }).then((results) {
+    _outboxDb.recoverStrandedReplaying().then((_) => _connectivity.checkConnectivity()).then((results) {
       if (_isOnline(results)) _drain();
     }).catchError((Object err) {
       // A failed startup recovery/connectivity check must never crash app
       // startup (this chain runs unawaited from start()). Recovery is
       // re-attempted on the next service start, and the connectivity-change
       // listener above still triggers drains regardless.
-      debugPrint('OutboxReplayService: startup recovery/drain chain — $err');
     });
   }
 
   /// Cancels the connectivity subscription.  Call when the service is no
   /// longer needed (e.g. app shutdown or provider dispose).
   void dispose() {
+    _disposed = true;
     _subscription?.cancel();
     _subscription = null;
   }
@@ -116,33 +105,23 @@ class OutboxReplayService {
   /// an immediate drain so queued entries are replayed right away.
   void simulateOffline(bool offline) {
     _simulatedOffline = offline;
-    debugPrint(
-      'OutboxReplayService: simulateOffline=$offline',
-    );
+
     if (!offline) {
       // Re-check real connectivity; drain if online.
       _connectivity.checkConnectivity().then((results) {
         if (_isOnline(results)) _drain();
-      }).catchError((Object e) {
-        debugPrint(
-          'OutboxReplayService: connectivity check failed (${e.runtimeType})',
-        );
-      });
+      }).catchError((Object _) {});
     }
   }
 
   // ── Connectivity handler ──────────────────────────────────────────────────
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
-    if (_simulatedOffline) {
-      debugPrint('OutboxReplayService: connectivity changed but simulated-offline is active — drain suppressed');
+    if (_disposed || _simulatedOffline) {
       return;
     }
     if (_isOnline(results)) {
-      debugPrint('OutboxReplayService: online — starting drain');
       _drain();
-    } else {
-      debugPrint('OutboxReplayService: offline — drain paused');
     }
   }
 
@@ -178,52 +157,41 @@ class OutboxReplayService {
   /// returns null — either the queue is empty, or every remaining pending
   /// entry is currently backed off.
   Future<void> _drain() async {
-    if (_simulatedOffline) {
-      debugPrint('OutboxReplayService: drain suppressed — simulated-offline is active');
+    if (_disposed || _simulatedOffline) {
       return;
     }
     if (_draining) {
-      debugPrint('OutboxReplayService: drain already in progress — skipping');
       return;
     }
     _draining = true;
 
     try {
-      while (true) {
+      while (!_disposed && _outboxDb.activeOwner) {
         final entry = await _outboxDb.dequeueNext();
-        if (entry == null) break; // no eligible entry remains
-
-        debugPrint(
-          'OutboxReplayService: replaying entry '
-          '${entry.id} (${entry.operation}) '
-          'idempotencyKey=${entry.idempotencyKey}',
-        );
+        if (_disposed || !_outboxDb.activeOwner || entry == null) break; // no eligible entry remains
 
         bool success;
         try {
           success = await _replayCallback(entry);
-        } catch (e) {
-          debugPrint('OutboxReplayService: callback threw — $e');
+        } catch (_) {
           success = false;
         }
 
+        if (_disposed || !_outboxDb.activeOwner) break;
         if (success) {
           await _outboxDb.markDone(entry.id);
-          debugPrint('OutboxReplayService: entry ${entry.id} done');
         } else {
           await _outboxDb.markFailed(entry.id);
-          debugPrint(
-            'OutboxReplayService: entry ${entry.id} failed — attemptCount '
-            'incremented; either backed off (retryAt set) or dead-lettered '
-            '(kOutboxMaxAttempts reached). Continuing the drain so a later, '
-            'still-eligible entry is not blocked (no head-of-line blocking).',
-          );
+
           // Do NOT break: continue draining. dequeueNext()'s retry_at gate
           // ensures this same entry won't be picked up again until it's
           // eligible, so we can't spin forever on it — we simply move on to
           // whatever else is eligible right now.
         }
       }
+    } catch (_) {
+      // A disposed account store can close while an asynchronous read is active.
+      if (!_disposed) rethrow;
     } finally {
       _draining = false;
     }

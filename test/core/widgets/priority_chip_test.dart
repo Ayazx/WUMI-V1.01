@@ -274,7 +274,7 @@ void main() {
   });
 
   group('appointment status hues are AA on the PAINTED background '
-      '(3 themes x light+dark, MEASURED)', () {
+      '(4 themes x light+dark, MEASURED)', () {
     testWidgets('every status pill measures >= 4.5:1', (tester) async {
       final worst = <String, double>{};
       for (final variant in ThemeVariant.values) {
@@ -299,9 +299,9 @@ void main() {
           }
         }
       }
-      // Six real combinations were measured - a 0-item pass is an UNRUN check
+      // All palette and brightness combinations were measured - a 0-item pass is an UNRUN check
       // (incident M-025).
-      expect(worst.length, 6);
+      expect(worst.length, ThemeVariant.values.length * Brightness.values.length);
     });
   });
 }

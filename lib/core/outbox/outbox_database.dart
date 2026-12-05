@@ -1,9 +1,10 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../crypto/column_cipher.dart';
 import 'outbox_entries.dart';
@@ -53,17 +54,33 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// Production constructor. The AES key is read from / created in the platform
   /// keystore by ColumnCipher, so no key material lives in this process or in
   /// the database file (P-05 / G-26).
-  OutboxDatabase({SecretKey? cipherKey})
-      : _cipherKey = cipherKey,
-        super(_openConnection());
+  OutboxDatabase({required this.ownerId, required String? Function() currentUserId, SecretKey? cipherKey})
+      : _currentUserId = currentUserId,
+        _cipherKey = cipherKey,
+        super(_openConnection(storeName(ownerId)));
+
+  final String? ownerId;
+  final String? Function()? _currentUserId;
+  bool get sessionScoped => _currentUserId != null;
+  bool _closedForLogout = false;
+  void closeForLogout() => _closedForLogout = true;
+  bool get activeOwner => !_closedForLogout &&
+      (!sessionScoped || (ownerId != null && ownerId == _currentUserId!()));
+
+  /// Pre-scope databases do not carry trustworthy authorship. Their rows must
+  /// never be attached to the next account opening the app.
+  static String storeName(String? ownerId) => ownerId == null
+      ? 'outbox_signed_out'
+      : 'outbox_${hash.sha256.convert(utf8.encode(ownerId))}';
+
 
   /// Testing constructor — accepts any [QueryExecutor] (e.g. [NativeDatabase.memory()]).
   ///
   /// [cipherKey] is injected in tests so encryption can be exercised without a
   /// platform channel; production always leaves it null (keystore-backed).
   /// See [test/core/outbox_test.dart] and [test/core/outbox_watch_test.dart].
-  OutboxDatabase.forTesting(super.executor, {SecretKey? cipherKey})
-      : _cipherKey = cipherKey;
+  OutboxDatabase.forTesting(super.executor, {SecretKey? cipherKey, this.ownerId, String? Function()? currentUserId})
+      : _currentUserId = currentUserId, _cipherKey = cipherKey;
 
   /// Null in production → ColumnCipher loads the keystore-backed key. Non-null
   /// only in tests, where no platform channel exists.
@@ -113,6 +130,7 @@ class OutboxDatabase extends _$OutboxDatabase {
     int baseVersion = 0,
     String patientId = '',
   }) async {
+    if (!activeOwner) throw StateError('Outbox account changed');
     final decoded = jsonDecode(payload) as Map<String, dynamic>;
     final envelope = Map<String, dynamic>.from(decoded)
       ..['_base_version'] = baseVersion
@@ -122,6 +140,7 @@ class OutboxDatabase extends _$OutboxDatabase {
       overrideKey: _cipherKey,
     );
 
+    if (!activeOwner) throw StateError('Outbox account changed');
     return into(outboxEntries).insert(
       OutboxEntriesCompanion.insert(
         idempotencyKey: idempotencyKey,
@@ -137,8 +156,12 @@ class OutboxDatabase extends _$OutboxDatabase {
 
   /// Decrypts a stored payload. Called by the replay path, never by a widget —
   /// plaintext exists only in memory for the duration of one replay attempt.
-  Future<String> decryptPayload(String ciphertext) =>
-      ColumnCipher.decrypt(ciphertext, overrideKey: _cipherKey);
+  Future<String> decryptPayload(String ciphertext) async {
+    if (!activeOwner) throw StateError('Outbox account changed');
+    final plaintext = await ColumnCipher.decrypt(ciphertext, overrideKey: _cipherKey);
+    if (!activeOwner) throw StateError('Outbox account changed');
+    return plaintext;
+  }
 
   /// Convenience: decrypts a dequeued entry's payload.
   Future<String> readPayload(OutboxEntry entry) => decryptPayload(entry.payload);
@@ -191,9 +214,9 @@ class OutboxDatabase extends _$OutboxDatabase {
 
   // ── Connection factory ───────────────────────────────────────────────────
 
-  static QueryExecutor _openConnection() {
+  static QueryExecutor _openConnection(String name) {
     return driftDatabase(
-      name: 'outbox',
+      name: name,
       web: DriftWebOptions(
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),
@@ -203,10 +226,12 @@ class OutboxDatabase extends _$OutboxDatabase {
             // Data will NOT persist across page reloads.
             // Run scripts/download_drift_web.sh to download the WASM
             // artifacts into web/ before flutter build web.
-            debugPrint(
-              'Drift web: ${result.chosenImplementation} '
-              '(missing features: ${result.missingFeatures})',
-            );
+            if (kDebugMode) {
+              debugPrint(
+                'Drift web: ${result.chosenImplementation} '
+                '(missing features: ${result.missingFeatures})',
+              );
+            }
           }
         },
       ),
@@ -231,6 +256,7 @@ class OutboxDatabase extends _$OutboxDatabase {
   /// [OutboxEntries.idempotencyKey] and the status update are committed as an
   /// atomic unit.
   Future<OutboxEntry?> dequeueNext() => transaction(() async {
+        if (!activeOwner) return null;
         final now = DateTime.now();
         final entry = await (select(outboxEntries)
               ..where((e) =>
@@ -240,7 +266,7 @@ class OutboxDatabase extends _$OutboxDatabase {
               ..limit(1))
             .getSingleOrNull();
 
-        if (entry == null) return null;
+        if (!activeOwner || entry == null) return null;
 
         await (update(outboxEntries)
               ..where((e) => e.id.equals(entry.id)))

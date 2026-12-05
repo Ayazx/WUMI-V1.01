@@ -90,10 +90,8 @@ class AuthActions extends _$AuthActions {
     // DF-25: guard the post-await state write + the ref use (see signIn).
     if (!ref.mounted) return;
     state = result;
-    if (!result.hasError) {
-      // Clear per-session step-up elevation and force auth-state recompute.
-      ref.invalidate(recentStepUpProvider);
-      ref.invalidate(authStateProvider);
-    }
+    // Session termination is attempted even when local cleanup reports an error.
+    ref.invalidate(recentStepUpProvider);
+    ref.invalidate(authStateProvider);
   }
 }

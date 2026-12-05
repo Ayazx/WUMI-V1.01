@@ -77,6 +77,7 @@ class WumiLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Image.asset(
       _assetPath,
+      width: height,
       height: height,
       fit: BoxFit.contain,
       semanticLabel: semanticLabel,

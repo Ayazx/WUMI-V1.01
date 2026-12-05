@@ -37,11 +37,15 @@ class LocalPurgeService {
     required OutboxDatabase outbox,
     FlutterSecureStorage? secureStorage,
     DeleteAesKey? deleteAesKey,
+    this.clearNotifications,
+    this.closeForLogout,
   })  : _outbox = outbox,
         _secureStorage = secureStorage ??
             const FlutterSecureStorage(aOptions: AndroidOptions()),
         _deleteAesKey = deleteAesKey ?? ColumnCipher.deleteKeyOnLogout;
 
+  final void Function()? closeForLogout;
+  final Future<void> Function()? clearNotifications;
   final OutboxDatabase _outbox;
   final FlutterSecureStorage _secureStorage;
   final DeleteAesKey _deleteAesKey;
@@ -52,14 +56,22 @@ class LocalPurgeService {
   /// flutter_secure_storage, so `deleteAll()` does not affect them; theme /
   /// session prefs persist across re-login by design.
   Future<void> purge() async {
-    // 1. AES key first — makes any residual ciphertext permanently unreadable.
-    await _deleteAesKey();
+    closeForLogout?.call();
+    Object? failure;
+    StackTrace? trace;
+    Future<void> attempt(Future<void> Function() step) async {
+      try {
+        await step();
+      } catch (error, stack) {
+        failure ??= error;
+        trace ??= stack;
+      }
+    }
 
-    // 2. Drift/outbox queue — shared-device PHI protection (T-01-22).
-    await _outbox.clearOutbox();
-
-    // 3. All secure storage (tokens + PHI + drafts). Idempotent w.r.t. step 1.
-    await _secureStorage.deleteAll();
+    await attempt(_deleteAesKey);
+    await attempt(() async { await _outbox.clearOutbox(); });
+    await attempt(() => _secureStorage.deleteAll());
+    if (clearNotifications != null) await attempt(clearNotifications!);
 
     // 4. Purge persisted outbox base_version tokens (G-26 / G-27).
     try {
@@ -74,5 +86,6 @@ class LocalPurgeService {
     } catch (_) {
       // No platform channel in unit tests.
     }
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
   }
 }

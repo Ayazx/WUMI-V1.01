@@ -470,24 +470,6 @@ class _NeedsAttention extends ConsumerWidget {
     final colors = context.wumiColors;
 
     final rows = <Widget>[];
-    for (final d in summary.draftEncounters) {
-      rows.add(
-        _AttentionRow(
-          icon: Symbols.edit_note,
-          fg: colors.pending,
-          bg: colors.pendingBg,
-          title: l10n.worklistDraftResume(d.patientDisplayName),
-          meta: l10n.worklistDraftStarted(_time(context, d.periodStart)),
-          chip: StatusPill(
-            label: l10n.worklistDraftChip,
-            fg: colors.labAbnormal,
-            lightTint: colors.labAbnormalBg,
-            icon: Symbols.edit_note,
-          ),
-          onTap: () => _resumeDraft(context, d),
-        ),
-      );
-    }
     for (final o in summary.attentionOrders) {
       rows.add(
         _AttentionRow(
@@ -511,6 +493,24 @@ class _NeedsAttention extends ConsumerWidget {
             o.patientId,
             organizationId: summary.actingFacility,
           ),
+        ),
+      );
+    }
+    for (final d in summary.draftEncounters) {
+      rows.add(
+        _AttentionRow(
+          icon: Symbols.edit_note,
+          fg: colors.pending,
+          bg: colors.pendingBg,
+          title: l10n.worklistDraftResume(d.patientDisplayName),
+          meta: l10n.worklistDraftStarted(_time(context, d.periodStart)),
+          chip: StatusPill(
+            label: l10n.worklistDraftChip,
+            fg: colors.labAbnormal,
+            lightTint: colors.labAbnormalBg,
+            icon: Symbols.edit_note,
+          ),
+          onTap: () => _resumeDraft(context, d),
         ),
       );
     }

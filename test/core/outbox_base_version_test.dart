@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wumi_health/core/auth/supabase_provider.dart';
+import 'package:wumi_health/core/auth/account_scope.dart';
 import 'package:wumi_health/core/outbox/base_version.dart';
 import 'package:wumi_health/core/outbox/outbox_database.dart';
 import 'package:wumi_health/core/outbox/outbox_entries.dart';
@@ -25,7 +26,18 @@ final SecretKey _testCipherKey = SecretKey(
 /// Exposes the container's Ref so the free helpers can be exercised directly.
 final Provider<Ref> testRefProvider = Provider<Ref>((ref) => ref);
 
+class _FixtureAccount extends LocalAccountId {
+  @override
+  String? build() => 'offline-owner';
+}
+
 void main() {
+  test('an unlinked patient profile needs no account store or network call', () async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    expect(await capturePatientBaseVersion(c.read(testRefProvider), online: true,
+      patientId: '', reader: (_, _) => throw StateError('unexpected read')), 0);
+  });
   test('wire timestamp converts to the guard token', () {
     const wire = '2026-11-17T05:20:00.123456Z';
     expect(
@@ -40,6 +52,7 @@ void main() {
 
     setUp(() {
       container = ProviderContainer(overrides: [
+        localAccountIdProvider.overrideWith(_FixtureAccount.new),
         supabaseClientProvider.overrideWithValue(
           SupabaseClient('http://127.0.0.1:54321', 'test-key'),
         ),

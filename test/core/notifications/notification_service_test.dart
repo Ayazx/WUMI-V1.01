@@ -84,6 +84,12 @@ class _FakeGateway implements NotificationGateway {
   Future<List<int>> pendingIds() async => pending.keys.toList(growable: false);
 
   @override
+  Future<void> cancelAll() async {
+    calls.add('cancelAll');
+    pending.clear();
+  }
+
+  @override
   Future<void> cancel(int id) async {
     calls.add('cancel:$id');
     cancelledIds.add(id);
@@ -122,6 +128,28 @@ void main() {
   final now = DateTime.utc(2026, 7, 28, 12);
   final start = DateTime.utc(2026, 8, 7, 4); // 09:00 Karachi, 10 days ahead
   const leads = <int>[1440, 180];
+
+  test('switching accounts clears posted reminders and rejects a delayed old list', () async {
+    final gateway = _FakeGateway();
+    String? actor = 'first';
+    final service = NotificationService(gateway: gateway, currentOwner: () => actor);
+    final original = service.accountGuard();
+    Future<ReminderSyncOutcome> request(bool Function() guard) =>
+        service.resyncFromAppointments(appointments: [booked(startUtc: start)], leadMinutes: leads,
+        l10n: l10n, nowUtc: now, accountStillActive: guard);
+    expect((await request(original)).scheduled, 2);
+    actor = 'second';
+    service.changeAccount();
+    expect((await request(original)).skippedReason, 'account-changed');
+    expect(gateway.calls, contains('cancelAll'));
+    expect(gateway.pending, isEmpty);
+    expect((await request(service.accountGuard())).scheduled, 2);
+    final pending = request(service.accountGuard());
+    final clear = service.clearForSignOut();
+    expect((await pending).skippedReason, 'account-changed');
+    await clear;
+    expect(gateway.pending, isEmpty);
+  });
 
   setUpAll(AppointmentTimeFormat.ensureInitialized);
 

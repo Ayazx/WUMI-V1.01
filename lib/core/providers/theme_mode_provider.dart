@@ -71,7 +71,7 @@ class ThemeModeNotifier extends _$ThemeModeNotifier {
 /// `flutter_secure_storage`: the theme variant is a non-secret UX preference,
 /// and Keystore is unavailable pre-unlock on biometric-required devices
 /// (Review M-1). On `build()` it reads the stored variant name; if absent or
-/// unrecognized it falls back to [ThemeVariant.skyClinical] (the locked
+/// unrecognized it falls back to [ThemeVariant.wumiHealth] (the
 /// default). [setVariant] writes the new value through, then updates state so
 /// the app recolors immediately and survives a cold restart.
 ///
@@ -97,13 +97,13 @@ class ThemeVariantNotifier extends _$ThemeVariantNotifier {
     state = AsyncData(variant);
   }
 
-  /// Maps a stored enum name to a [ThemeVariant]; defaults to skyClinical for
+  /// Maps a stored enum name to a [ThemeVariant]; defaults to wumiHealth for
   /// null/unknown (forward-compatible if a value is ever removed/renamed).
   static ThemeVariant _decode(String? stored) {
-    if (stored == null) return ThemeVariant.skyClinical;
+    if (stored == null) return ThemeVariant.wumiHealth;
     for (final v in ThemeVariant.values) {
       if (v.name == stored) return v;
     }
-    return ThemeVariant.skyClinical;
+    return ThemeVariant.wumiHealth;
   }
 }

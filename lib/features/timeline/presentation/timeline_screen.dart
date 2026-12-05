@@ -709,15 +709,15 @@ class _EntryRow extends ConsumerWidget {
     // tag), while every OTHER vaulted item stays masked and needs its own PIN; a
     // stale reveal after the grant expires (`is_vaulted` flips true) safely re-masks.
     final revealed = ref.watch(revealedVaultProvider);
-    final masked =
-        entry.isVaultMember &&
-        (entry.isVaulted || !revealed.contains(entry.resourceId));
+    final masked = entry.isVaulted ||
+        (entry.isVaultMember && !revealed.contains(entry.resourceId));
     final title = masked ? l10n.timelineVaultLockedTitle : entry.title;
 
     // Every chip this row carries — status AND provenance — collected once so
     // they render together INSIDE the content column (see the Wrap below).
     final chips = <Widget>[
-      if (!masked && entry.status != null) _StatusChip(status: entry.status!),
+      if (!masked && (entry.isProvisional || (entry.status?.trim().isNotEmpty ?? false)))
+        _StatusChip(status: entry.status?.trim() ?? '', provisional: entry.isProvisional),
       if (entry.isSelfAuthored && !masked) const _SelfAuthoredBadge(),
       // A provider-placed patient-fulfillable order (DF-46) is ACTIONABLE —
       // badge it so it reads as "you need to do this".
@@ -995,9 +995,10 @@ class _VaultItemBadge extends StatelessWidget {
 /// owned by the trends surface, Plan 03-05); so this uses the neutral
 /// `textSecondary`/`primary` tokens, not the clinical slots.
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+  const _StatusChip({required this.status, required this.provisional});
 
   final String status;
+  final bool provisional;
 
   @override
   Widget build(BuildContext context) {
@@ -1007,11 +1008,8 @@ class _StatusChip extends StatelessWidget {
     // else stays neutral (slate/pending slot). Route through the shared AA-safe
     // StatusPill — the old hand-rolled 0.14 tint over the neutral textSecondary fg was
     // sub-AA in both modes (W-10). Meaning is carried by color + icon + the label text.
-    final isDone =
-        status == 'finished' ||
-        status == 'final' ||
-        status == 'completed' ||
-        status == 'active';
+    final isDone = !provisional &&
+        const {'finished', 'final', 'completed', 'active'}.contains(status);
     final fg = isDone ? colors.labNormal : colors.pending;
     final tint = isDone ? colors.labNormalBg : colors.pendingBg;
     final icon = isDone ? Symbols.check_circle : Symbols.schedule;
@@ -1019,10 +1017,18 @@ class _StatusChip extends StatelessWidget {
     // No trailing padding: the chip now lives in the content column's Wrap,
     // which owns the inter-chip spacing (it used to sit beside the chevron and
     // needed its own gap).
+    final statusLabel = _statusLabel(status);
+    final l10n = AppLocalizations.of(context)!;
+    final label = switch ((provisional, statusLabel)) {
+      (false, _) => statusLabel,
+      (true, '') => l10n.timelineProvisional,
+      _ => l10n.timelineProvisionalStatus(statusLabel),
+    };
     return Semantics(
-      label: status,
+      label: label,
+      excludeSemantics: true,
       child: StatusPill(
-        label: _statusLabel(status),
+        label: label,
         fg: fg,
         lightTint: tint,
         icon: icon,

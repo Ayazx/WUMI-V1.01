@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 android {
     namespace = "com.wumihealth.app"
     compileSdk = flutter.compileSdkVersion
@@ -22,9 +28,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
 
     defaultConfig {
         // Base application ID: com.wumihealth.app (D-12)
@@ -47,23 +50,41 @@ android {
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
+    // Signing material belongs to the release runner. A local build without it stays unsigned.
+    val signingNames = listOf("WUMI_KEYSTORE_PATH", "WUMI_KEYSTORE_PASSWORD", "WUMI_KEY_ALIAS", "WUMI_KEY_PASSWORD")
+    val signingValues = signingNames.associateWith { providers.environmentVariable(it).orNull }
+    require(signingValues.values.all { it.isNullOrBlank() } || signingValues.values.none { it.isNullOrBlank() }) {
+        "Provide all four WUMI release signing settings together."
+    }
+    val uploadSigning = if (!signingValues["WUMI_KEYSTORE_PATH"].isNullOrBlank()) {
+        signingConfigs.create("wumiUpload") {
+            storeFile = file(signingValues.getValue("WUMI_KEYSTORE_PATH")!!)
+            storePassword = signingValues["WUMI_KEYSTORE_PASSWORD"]
+            keyAlias = signingValues["WUMI_KEY_ALIAS"]
+            keyPassword = signingValues["WUMI_KEY_PASSWORD"]
+        }
+    } else null
+
     // Three-layer secret strategy: flavor = native identity (D-10, D-12)
     flavorDimensions += "env"
     productFlavors {
         create("dev") {
             dimension = "env"
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "Wumi Health (Dev)")
         }
         create("staging") {
             dimension = "env"
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
             resValue("string", "app_name", "Wumi Health (Staging)")
         }
         create("prod") {
             dimension = "env"
+            signingConfig = uploadSigning
             // No suffix — prod uses the base ID: com.wumihealth.app
             resValue("string", "app_name", "Wumi Health")
         }
@@ -71,15 +92,8 @@ android {
 
     buildTypes {
         release {
-            // DEBUG-SIGNED release (the deferred-work registry DF-04 / 02-REVIEW.md WR-08):
-            // release builds are CI-verification artifacts ONLY until the
-            // founder provisions a production keystore — NEVER distribute
-            // them. This is a tracked release-blocking item, not just a
-            // comment: CI's "debug-signed prod APK must never ship" gate
-            // (.github/workflows/ci.yml) hard-fails any TAGGED (release-
-            // intent) build while this line still points at the debug
-            // keystore, so it cannot silently reach a release.
-            signingConfig = signingConfigs.getByName("debug")
+            // Each flavor supplies its own signer. Production defaults to unsigned.
+            signingConfig = null
         }
     }
 }

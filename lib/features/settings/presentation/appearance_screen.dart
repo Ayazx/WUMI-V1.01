@@ -34,7 +34,7 @@ class AppearanceScreen extends ConsumerWidget {
 
     final activeVariant = ref.watch(themeVariantProvider).maybeWhen(
           data: (v) => v,
-          orElse: () => ThemeVariant.skyClinical,
+          orElse: () => ThemeVariant.wumiHealth,
         );
     final activeMode = ref.watch(themeModeProvider).maybeWhen(
           data: (m) => m,
@@ -50,8 +50,9 @@ class AppearanceScreen extends ConsumerWidget {
       ThemeMode.system => MediaQuery.platformBrightnessOf(context),
     };
 
-    const variants = ThemeVariant.values;
+    const variants = [ThemeVariant.wumiHealth, ThemeVariant.skyClinical, ThemeVariant.tealNavyGold, ThemeVariant.cyanPeach];
     final themeLabels = <ThemeVariant, String>{
+      ThemeVariant.wumiHealth: l10n.themeWumiHealth,
       ThemeVariant.skyClinical: l10n.themeSkyClinical,
       ThemeVariant.tealNavyGold: l10n.themeTealNavyGold,
       ThemeVariant.cyanPeach: l10n.themeCyanPeach,

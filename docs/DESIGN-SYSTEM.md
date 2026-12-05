@@ -11,7 +11,7 @@
 ## 1. Design language — the north star
 
 Wumi Health's interface is **calm clinical trust × crisp modern product**, rendered
-**flat-first** in the active theme (default Sky Clinical). It must feel trustworthy to a 60-year-old patient in
+**flat-first** in the active theme (Clinic Paper in light mode and Lagoon Ink in dark mode). It must feel trustworthy to a 60-year-old patient in
 Urdu *and* efficient to a doctor seeing 40 patients a day.
 
 **The five principles (in priority order):**
@@ -120,19 +120,19 @@ hybrid**. The **palette is unchanged**; these govern only **depth, hero, and den
 **Applied via:** `Theme.of(context).colorScheme.*` and `context.wumiColors.*`.
 **Never** write `Color(0xFF…)` in a screen/widget.
 
-### 2.0 🔒 LOCKED — the three-theme system (Sky Clinical is the default)
+### 2.0 Native appearance
 
-**D-57 (Theme Foundation) is decided (2026-06-19).** Wumi ships a **three-theme system**, every
-theme WCAG-AA in light **and** dark; the user can switch between them.
+New installations follow system brightness. The Wumi Health palette pairs Clinic Paper in light mode with Lagoon Ink in dark mode. Patients can change brightness on the sign-in screen and choose a palette under Appearance. Existing saved palettes and brightness preferences carry forward.
 
 | # | Theme | Status | Character |
 |---|---|---|---|
-| **30** | **Sky Clinical** | 🔒 **DEFAULT / active** | Sky-teal on pale sky-white + soft pastel-cyan accent — airy, calm, friendly |
+| — | **Clinic Paper / Lagoon Ink** | Default | Warm paper and dark text in light mode. Deep teal surfaces and lime actions in dark mode. |
+| **30** | **Sky Clinical** | Selectable | Sky-teal on pale sky-white + soft pastel-cyan accent — airy, calm, friendly |
 | **39** | **Teal · Navy · Gold** | 🔒 selectable alternate | Navy chrome + teal actions + gold accent — institutional, authoritative |
 | **60** | **Cyan · Peach** | 🔒 selectable alternate | Cool cyan base + warm peach accent — fresh, modern, human |
 
 The incumbent **Cyprus + Sand palette is retired** as the app theme — it was the baseline, and Theme
-30 won the five-tool exploration. §2.1–§2.6 specify the **default (Sky Clinical)**; the two alternates
+30 won the five-tool exploration. §2.1–§2.6 specify **Sky Clinical**; the two alternates
 are in **[§2.7](#27-theme-registry--the-three-themes--switching-architecture-)**.
 
 **Architecture (build accordingly — no v2):** the token layer holds **all three themes** as named

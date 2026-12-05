@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,8 @@ import '../../features/appointments/domain/appointment_reminder.dart';
 import '../../features/appointments/domain/appointment_time_format.dart';
 import '../../l10n/app_localizations.dart';
 import '../prefs/wumi_prefs.dart';
+import '../auth/account_scope.dart';
+import '../auth/supabase_provider.dart';
 
 part 'notification_service.g.dart';
 
@@ -151,6 +154,9 @@ abstract class NotificationGateway {
 
   Future<void> cancel(int id);
 
+  /// Remove scheduled and already-presented app notifications.
+  Future<void> cancelAll();
+
   Future<void> schedule(PlannedReminder reminder, {required bool exact});
 }
 
@@ -279,6 +285,11 @@ class LocalNotificationsGateway implements NotificationGateway {
   }
 
   @override
+  Future<void> cancelAll() async {
+    if (_android != null) await _plugin.cancelAll();
+  }
+
+  @override
   Future<void> schedule(PlannedReminder reminder, {required bool exact}) async {
     await _plugin.zonedSchedule(
       id: reminder.id,
@@ -292,6 +303,7 @@ class LocalNotificationsGateway implements NotificationGateway {
           channelDescription: _channelDescription,
           importance: Importance.high,
           priority: Priority.high,
+          visibility: NotificationVisibility.private,
         ),
       ),
       // The degrade, in one expression. `inexactAllowWhileIdle` still fires in
@@ -306,7 +318,7 @@ class LocalNotificationsGateway implements NotificationGateway {
 
 /// Schedules, re-syncs and cancels the patient's own device reminders.
 class NotificationService {
-  NotificationService({NotificationGateway? gateway, WumiPrefs? prefs})
+  NotificationService({NotificationGateway? gateway, WumiPrefs? prefs, this.currentOwner})
       : _gateway = gateway ?? LocalNotificationsGateway(),
         _prefs = prefs;
 
@@ -314,6 +326,37 @@ class NotificationService {
   WumiPrefs? _prefs;
 
   bool? _available;
+  final String? Function()? currentOwner;
+  int _generation = 0;
+  bool _closing = false;
+  Future<void> _writes = Future<void>.value();
+
+  /// Capture before fetching account-specific appointment rows or preferences.
+  bool Function() accountGuard() {
+    final generation = _generation;
+    final owner = currentOwner?.call();
+    return () => !_closing && generation == _generation &&
+        (currentOwner == null || (owner != null && owner == currentOwner!()));
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() work) {
+    final result = _writes.then((_) => work());
+    _writes = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  Future<void> clearForSignOut() {
+    _closing = true;
+    _generation++;
+    return _serialize(_gateway.cancelAll);
+  }
+
+  void changeAccount() {
+    final cleanup = clearForSignOut();
+    _closing = false;
+    // A subsequent resync also removes obsolete scheduled reminders.
+    unawaited(cleanup.catchError((Object _) {}));
+  }
 
   /// Loads tzdata + the plugin exactly once. Safe to call on every path.
   ///
@@ -436,7 +479,12 @@ class NotificationService {
     required AppLocalizations l10n,
     DateTime? nowUtc,
     Duration? deviceUtcOffset,
-  }) async {
+    bool Function()? accountStillActive,
+  }) {
+    final active = accountStillActive ?? accountGuard();
+    return _serialize(() async {
+    const changed = ReminderSyncOutcome.skipped('account-changed', permission: ReminderPermission.unsupported);
+    if (!active()) return changed;
     try {
       if (!await ensureInitialized(l10n)) {
         return const ReminderSyncOutcome.skipped(
@@ -459,6 +507,7 @@ class NotificationService {
       // old and the new alarm for a rescheduled appointment.
       var cancelled = 0;
       for (final id in await _gateway.pendingIds()) {
+        if (!active()) return changed;
         if (desiredIds.contains(id)) continue;
         await _gateway.cancel(id);
         cancelled++;
@@ -479,6 +528,7 @@ class NotificationService {
       final exact = permission.isExact;
       var scheduled = 0;
       for (final reminder in desired) {
+        if (!active()) return changed;
         try {
           await _gateway.schedule(reminder, exact: exact);
           scheduled++;
@@ -493,12 +543,13 @@ class NotificationService {
         cancelled: cancelled,
         exact: exact,
       );
-    } catch (error) {
-      return ReminderSyncOutcome.skipped(
-        'resync-failed: $error',
+    } catch (_) {
+      return const ReminderSyncOutcome.skipped(
+        'resync-failed',
         permission: ReminderPermission.unsupported,
       );
     }
+    });
   }
 
   /// Immediately kills every reminder that could exist for [appointmentId].
@@ -559,4 +610,12 @@ AppLocalizations reminderL10nForDevice() {
 /// screen — and the initialization it caches (tzdata + the plugin + the channel)
 /// is per-process, not per-screen.
 @Riverpod(keepAlive: true)
-NotificationService notificationService(Ref ref) => NotificationService();
+NotificationService notificationService(Ref ref) {
+  final auth = ref.watch(supabaseClientProvider).auth;
+  final service = NotificationService(currentOwner: () => auth.currentUser?.id);
+  ref.listen(localAccountIdProvider, (previous, next) {
+    if (previous != next) service.changeAccount();
+  });
+  if (auth.currentUser == null) service.changeAccount();
+  return service;
+}
