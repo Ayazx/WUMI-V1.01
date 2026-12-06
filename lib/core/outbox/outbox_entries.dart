@@ -34,7 +34,14 @@ enum OutboxEligibleOp {
   /// (P-12). Safe + request-idempotent (server p_request_id); server-authoritative
   /// identity; P-09 warning-only; no auto-merge. The client-stable idempotencyKey
   /// is sent as p_request_id. Pending != confirmed; never silently synced.
-  patientRegister;
+  patientRegister,
+
+  /// [intakeSectionSave]: one health-history intake section via
+  /// `api_save_intake_section` (wave 13, T2/T7). Safe: request-idempotent on
+  /// p_request_id (= idempotencyKey), compare-and-set on the section version
+  /// (`_base_version`), validated server-side, and it writes only
+  /// asserter='patient' rows the caller may write (self or active proxy).
+  intakeSectionSave;
 
   /// The string persisted in [OutboxEntries.eligibleOp]. Stable across app
   /// versions (do NOT rename without a migration — this is stored data).
@@ -44,6 +51,7 @@ enum OutboxEligibleOp {
         OutboxEligibleOp.consentRevoke => 'consent_revoke',
         OutboxEligibleOp.medicalInfoEdit => 'medical_info_edit',
         OutboxEligibleOp.patientRegister => 'patient_register',
+        OutboxEligibleOp.intakeSectionSave => 'intake_section_save',
       };
 
   /// Parses a persisted [wireValue] back to the enum. Returns `null` for an

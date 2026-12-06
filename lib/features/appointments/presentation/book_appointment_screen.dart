@@ -89,6 +89,8 @@ class BookAppointmentScreen extends ConsumerStatefulWidget {
     this.initialOrganizationId,
     this.initialStart,
     this.initialEnd,
+    this.initialPractitionerLabel,
+    this.initialFacilityLabel,
   });
 
   /// The appointment being MOVED, when the flow was entered from a detail's
@@ -109,6 +111,12 @@ class BookAppointmentScreen extends ConsumerStatefulWidget {
   /// carried as instants so nothing has to re-derive a zone.
   final DateTime? initialStart;
   final DateTime? initialEnd;
+
+  /// Wave 13 (T7): PATIENT-mode pre-fill from a public directory profile's
+  /// "Book" — the doctor and facility the patient already chose, by the
+  /// regulated names the directory showed. Opens straight on the time step.
+  final String? initialPractitionerLabel;
+  final String? initialFacilityLabel;
 
   @override
   ConsumerState<BookAppointmentScreen> createState() =>
@@ -200,6 +208,8 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
     if (widget.staffMode) {
       _applyStaffPrefill();
       _resolveStaffPrefillIdentity();
+    } else {
+      _applyPatientPrefill();
     }
 
     return Scaffold(
@@ -223,6 +233,35 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
               },
       ),
     );
+  }
+
+  /// Wave 13 (T7): consumes a directory profile's `?practitionerId=&facilityId=`
+  /// hand-off once, landing on the time step for that doctor at that facility.
+  /// Every write still travels on the ids; the server re-checks bookability.
+  void _applyPatientPrefill() {
+    if (_prefillApplied || _isReschedule) return;
+    _prefillApplied = true;
+    final practitionerId = widget.initialPractitionerId;
+    final organizationId = widget.initialOrganizationId;
+    if (practitionerId == null ||
+        practitionerId.isEmpty ||
+        organizationId == null ||
+        organizationId.isEmpty) {
+      return;
+    }
+    final facility = FacilityRef(
+      id: organizationId,
+      name: widget.initialFacilityLabel ?? '',
+    );
+    _provider = ProviderResult(
+      practitionerId: practitionerId,
+      label: widget.initialPractitionerLabel ?? '',
+      specialties: const [],
+      organizations: [facility],
+      takingAppointments: true,
+    );
+    _facility = facility;
+    _step = _BookStep.time;
   }
 
   // ══════════════════════════════════════════════════════════════════════════

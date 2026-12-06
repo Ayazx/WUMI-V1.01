@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/l10n/app_date_format.dart';
-import '../../../core/prefs/wumi_prefs.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../l10n/app_localizations.dart';
@@ -15,6 +14,7 @@ import '../../certificates/widgets/certificates_wallet_card.dart';
 import '../../family/widgets/family_care_card.dart';
 import '../../immunizations/widgets/immunization_passport_card.dart';
 import '../../messaging/widgets/care_messages_thread_card.dart';
+import '../../onboarding/presentation/onboarding_home_card.dart';
 import '../../referrals/widgets/referrals_panel.dart';
 import '../../refills/widgets/adherence_and_refills_card.dart';
 import '../../shell/widgets/shell_widgets.dart';
@@ -23,7 +23,6 @@ import '../../timeline/providers/timeline_provider.dart';
 import '../../trends/domain/trend_series.dart';
 import '../../trends/presentation/trend_chart.dart';
 import '../../trends/providers/trends_provider.dart';
-import 'widgets/complete_profile_prompt.dart';
 
 /// Quick actions, recent activity and optional patient care tools.
 class PatientHomeScreen extends ConsumerWidget {
@@ -83,10 +82,22 @@ class PatientHomeScreen extends ConsumerWidget {
                         label: l10n.patientActionHealthCard,
                         onTap: () => context.push(RouteNames.healthCard),
                       ),
+                      // Wave 13: the symptom navigator + public directory
+                      // replaces the wave-10 symptom check on the home grid.
                       ShellQuickActionCard(
                         icon: Symbols.stethoscope,
-                        label: 'Symptom check',
-                        onTap: () => context.push(RouteNames.patientSymptomCheck),
+                        label: l10n.w13HomeFindCare,
+                        onTap: () => context.push(RouteNames.findCare),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.history_edu,
+                        label: l10n.w13HomeHealthHistory,
+                        onTap: () => context.push(RouteNames.healthHistory),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.biotech,
+                        label: l10n.w13HomeLabTests,
+                        onTap: () => context.push(RouteNames.labSearch),
                       ),
                       ShellQuickActionCard(
                         icon: Symbols.rate_review,
@@ -96,12 +107,9 @@ class PatientHomeScreen extends ConsumerWidget {
                     ],
                   ),
                   SizedBox(height: dimens.lg),
-                  CompleteProfilePrompt(
-                    title: l10n.completeProfilePromptTitle,
-                    body: l10n.completeProfilePromptBody,
-                    dismissKey: WumiPrefs.kIdentityPromptDismissed,
-                    onTap: () => context.push(RouteNames.identityCapture),
-                  ),
+                  // Wave 13: onboarding progress; falls back to the identity
+                  // soft prompt when the onboarding state cannot be read.
+                  const OnboardingHomeCard(),
                   const _HomeActivitySection(),
                   SizedBox(height: dimens.lg),
                   const _HomeTrendsSection(),

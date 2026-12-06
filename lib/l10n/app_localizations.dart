@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_ur.dart';
 
 // ignore_for_file: type=lint
 
@@ -92,7 +93,10 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('ur'),
+  ];
 
   /// Application name displayed in app bar and splash screen
   ///
@@ -11991,6 +11995,2004 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Submit review'**
   String get staffReviewSubmit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find care'**
+  String get w13FcTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'First, a safety check'**
+  String get w13FcRedFlagsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Is any of these happening right now?'**
+  String get w13FcRedFlagsBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'None of these'**
+  String get w13FcNoneOfThese;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get w13FcContinue;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'What is bothering you most?'**
+  String get w13FcCategoryTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'0 means no pain or trouble. 10 means the worst you can imagine.'**
+  String get w13FcScaleHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Who to see'**
+  String get w13FcResultTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Get seen today.'**
+  String get w13FcUrgentToday;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Get seen within a week.'**
+  String get w13FcSoonWeek;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Book a routine appointment.'**
+  String get w13FcRoutine;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This can usually be looked after at home. See a doctor if it gets worse or doesn\'t get better.'**
+  String get w13FcSelfCare;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find {specialty}'**
+  String w13FcFindSpecialist(String specialty);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find a doctor'**
+  String get w13FcFindDoctor;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find a dentist'**
+  String get w13FcFindDentist;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This is guidance to help you choose where to go, not a diagnosis. If you feel worse, get help straight away.'**
+  String get w13FcDisclaimer;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Browse doctors, dentists and clinics'**
+  String get w13FcBrowse;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency'**
+  String get w13FcEmergencyTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This needs urgent help now'**
+  String get w13FcEmergencyHeadline;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the nearest emergency department now, or call one of these numbers.'**
+  String get w13FcEmergencyBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Call {label} ({number})'**
+  String w13FcCall(String label, String number);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t wait for an appointment. If you can, ask someone to stay with you.'**
+  String get w13FcEmergencyNoBooking;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Doctors and clinics'**
+  String get w13FcResultsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Name, specialty or service'**
+  String get w13FcSearchHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'City or area'**
+  String get w13FcCity;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get w13FcKindAll;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Doctors'**
+  String get w13FcKindDoctor;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Dentists'**
+  String get w13FcKindDentist;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Clinics'**
+  String get w13FcKindClinic;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Hospitals'**
+  String get w13FcKindHospital;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get w13FcComingSoonTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'The public directory isn\'t switched on yet. You can still book with your own clinic from Appointments.'**
+  String get w13FcComingSoonBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get w13FcNoResultsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name, a nearby city, or fewer filters.'**
+  String get w13FcNoResultsBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get w13FcLoadMore;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Available today'**
+  String get w13FcNextToday;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Available tomorrow'**
+  String get w13FcNextTomorrow;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Available this week'**
+  String get w13FcNextWeek;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Available later'**
+  String get w13FcNextLater;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'PMDC verified'**
+  String get w13FcPmdcVerified;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'PMDC verified · {number}'**
+  String w13FcPmdcNumber(String number);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Own practice'**
+  String get w13FcSoloPractice;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Fee {amount}'**
+  String w13FcFee(String amount);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get w13FcProfileTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Qualifications'**
+  String get w13FcQualifications;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Book an appointment'**
+  String get w13FcBookTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Book at {place}'**
+  String w13FcBookAt(String place);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Online booking isn\'t open for this doctor yet.'**
+  String get w13FcNotBookable;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get w13FcServices;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Departments'**
+  String get w13FcDepartments;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Doctors here'**
+  String get w13FcDoctorsHere;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Health history'**
+  String get w13HhTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Tell your clinic about your health before your visit. Answer what you can. You can skip anything.'**
+  String get w13HhIntro;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} sections done'**
+  String w13HhProgress(int done, int total);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by you'**
+  String get w13HhReportedChip;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your answers stay marked \"Reported by you\" until a clinician checks them.'**
+  String get w13HhReportedNote;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You are filling this in for someone you care for.'**
+  String get w13HhProxyBanner;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You have sent this to your clinic. You can still update it and send it again.'**
+  String get w13HhSubmittedBanner;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Let clinics I visit in future see these answers'**
+  String get w13HhShareToggle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send to my clinic'**
+  String get w13HhSubmit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send the updated answers'**
+  String get w13HhSubmitAgain;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. Your clinic can see it before your visit.'**
+  String get w13HhSubmitted;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your basic details'**
+  String get w13HhAddIdentity;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get w13HhRetry;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get w13HhSave;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get w13HhSaved;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone. It will send when you\'re back online.'**
+  String get w13HhQueued;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get w13HhSkip;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer not to say'**
+  String get w13HhDecline;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get w13HhAddItem;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get w13HhRemoveItem;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get w13HhDone;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing added yet.'**
+  String get w13HhEmptyItems;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Already checked by your clinic'**
+  String get w13HhLockedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A clinician has checked these, so you can\'t change them here. Tell your clinic if something is wrong.'**
+  String get w13HhLockedNote;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Protected in your Vault'**
+  String get w13HhProtected;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Check \"{field}\".'**
+  String w13HhCheckField(String field);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a date'**
+  String get w13HhPickDate;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get w13HhClear;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Lab tests'**
+  String get w13LabTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Tests your doctor ordered'**
+  String get w13LabOrdersTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'No tests waiting to be booked.'**
+  String get w13LabNoOrders;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered by {name}'**
+  String w13LabOrderedBy(String name);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'My lab bookings'**
+  String get w13LabBookingsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You have no lab bookings.'**
+  String get w13LabNoBookings;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Booking lab visits in the app isn\'t switched on yet. Call the lab to book.'**
+  String get w13LabBookingOff;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find a lab'**
+  String get w13LabSearchTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Test or lab name'**
+  String get w13LabSearchHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Only labs that collect at home'**
+  String get w13LabHomeOnly;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get w13LabSearch;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Lab search isn\'t switched on yet.'**
+  String get w13LabComingSoonBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Home collection'**
+  String get w13LabHomeAvailable;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Requested, waiting for the lab'**
+  String get w13LabStRequested;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get w13LabStConfirmed;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Sample collected'**
+  String get w13LabStCollected;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get w13LabStCancelled;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Missed'**
+  String get w13LabStNoShow;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Visit the lab'**
+  String get w13LabModeVisit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Home collection'**
+  String get w13LabModeHome;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A result needs attention. Contact your doctor today.'**
+  String get w13LabPromptCare;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get w13LabCancel;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Lab'**
+  String get w13LabProfileTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Home collection in {city}: {fee}'**
+  String w13LabHomeArea(String city, String fee);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Tests'**
+  String get w13LabTestsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a doctor\'s order'**
+  String get w13LabNeedsOrder;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get w13LabBook;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Book a lab test'**
+  String get w13LabBookTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Before the test: {text}'**
+  String w13LabPreparation(String text);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'When would you like to go?'**
+  String get w13LabWhen;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day in the next 30 days. The lab will confirm or suggest another time.'**
+  String get w13LabWhenHelp;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get w13LabPickTime;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time later than now.'**
+  String get w13LabPastTime;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'House and street'**
+  String get w13LabAddressLine;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get w13LabArea;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get w13LabCity;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number for the collector'**
+  String get w13LabPhone;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send booking request'**
+  String get w13LabSendRequest;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get w13LabRequestedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'The lab will confirm your time. You\'ll see the status under My lab bookings.'**
+  String get w13LabRequestedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find care'**
+  String get w13HomeFindCare;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Health history'**
+  String get w13HomeHealthHistory;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Lab tests'**
+  String get w13HomeLabTests;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Check your connection and try again.'**
+  String get w13ErrOffline;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a few minutes, then try again.'**
+  String get w13ErrRateLimited;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This changed on another device. We loaded the latest version. Check it and try again.'**
+  String get w13ErrVersionConflict;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 13-digit number from the CNIC or B-form.'**
+  String get w13ErrInvalidIdentifier;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a mobile number like 0300 1234567.'**
+  String get w13ErrInvalidPhone;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your name, date of birth, sex and mobile number first.'**
+  String get w13ErrMinimumIdentity;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A clinic already registered this ID. Find that record and link it instead.'**
+  String get w13ErrExistingRecord;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'That code has expired. Ask for a new one or use reception.'**
+  String get w13ErrOtpExpired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This step is already done. We\'ve taken you to your next step.'**
+  String get w13ErrIllegalTransition;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Some answers need checking. Look at the highlighted fields and try again.'**
+  String get w13ErrInvalidInput;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Describe it in your own words, or pick it from the list.'**
+  String get w13ErrDescriptionRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t switched on yet. Please try again later.'**
+  String get w13ErrFeatureOff;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find that page. It may no longer be listed.'**
+  String get w13ErrListingNotFound;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This test needs a doctor\'s order. Book a doctor first.'**
+  String get w13ErrOrderRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Booking this test without a doctor\'s order isn\'t available yet.'**
+  String get w13ErrSelfOrderOff;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This lab doesn\'t collect samples at home in your area. Choose a lab visit.'**
+  String get w13ErrHomeCollectionUnavailable;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your address for home collection.'**
+  String get w13ErrAddressRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This booking can no longer be cancelled here. Call the lab.'**
+  String get w13ErrBookingNotCancellable;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Only a new doctor or dentist account waiting for checks can send this.'**
+  String get w13ErrNotPendingPractitioner;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one PMDC specialty.'**
+  String get w13ErrSpecialtyRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A dental practice needs at least one dental specialty.'**
+  String get w13ErrDentalSpecialtyRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A medical practice needs at least one medical specialty.'**
+  String get w13ErrMedicalSpecialtyRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add the degree, institution, year and certificate for each specialty, plus your PMDC certificate and degree.'**
+  String get w13ErrQualificationEvidence;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PMDC number exactly as it is printed, for example 12345-P.'**
+  String get w13ErrRegistrationNumber;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an application being checked.'**
+  String get w13ErrDuplicateRequest;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'That file is too big. Use a file under 10 MB.'**
+  String get w13ErrFileTooLarge;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Use a PDF, JPG, PNG or WebP file.'**
+  String get w13ErrUnsupportedFile;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t do this from this account. Sign in again, or ask the clinic.'**
+  String get w13ErrNotAuthorized;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get w13ErrGeneric;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get w13FieldRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Save and continue'**
+  String get w13SaveContinue;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your profile'**
+  String get w13WelcomeAppBar;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n} of {total}'**
+  String w13WelcomeStepOf(int n, int total);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load your setup progress. Go back and try again.'**
+  String get w13WelcomeLoadFailed;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Not now, take me to my home page'**
+  String get w13WelcomeNotNow;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your clinic record is now linked to this account.'**
+  String get w13WelcomeLinked;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Have you been to a Wumi clinic before?'**
+  String get w13WelcomeQuestionTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'If a clinic already registered you, we can link that record to this account.'**
+  String get w13WelcomeQuestionBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I have'**
+  String get w13WelcomeAnswerYes;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find my record'**
+  String get w13WelcomeAnswerYesHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m not sure'**
+  String get w13WelcomeAnswerNotSure;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Check if a clinic registered me'**
+  String get w13WelcomeAnswerNotSureHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'No, this is my first time'**
+  String get w13WelcomeAnswerNo;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Set up my profile'**
+  String get w13WelcomeAnswerNoHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find your clinic record'**
+  String get w13WelcomeFindTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s check if a clinic registered you'**
+  String get w13WelcomeFindNotSureTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the CNIC or B-form number the clinic used.'**
+  String get w13WelcomeFindBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC or B-form number'**
+  String get w13WelcomeIdentifierLabel;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'13 digits, with or without dashes'**
+  String get w13WelcomeIdentifierHelper;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Why we ask for your CNIC'**
+  String get w13WelcomeWhyCnic;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Clinics register patients by CNIC. We only show part of a record we find, and a CNIC alone never links it. You also need the clinic code, or reception checks your ID.'**
+  String get w13WelcomeWhyCnicBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get w13WelcomeFindCta;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Is this you?'**
+  String get w13WelcomeConfirmTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Name initials'**
+  String get w13WelcomeMaskedInitials;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Year of birth'**
+  String get w13WelcomeMaskedBirthYear;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get w13WelcomeMaskedId;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Not shown'**
+  String get w13WelcomeNotShown;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'To keep records safe, you need one more check before we link it.'**
+  String get w13WelcomeConfirmBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I have my clinic code'**
+  String get w13WelcomeHaveCode;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'The 6-digit code on the slip from your clinic'**
+  String get w13WelcomeHaveCodeHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, but I don\'t have a code'**
+  String get w13WelcomeNoCode;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Lost it or never got one'**
+  String get w13WelcomeNoCodeHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'No, this isn\'t me'**
+  String get w13WelcomeNotMe;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Set up my own profile instead'**
+  String get w13WelcomeNotMeHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your clinic code'**
+  String get w13WelcomeCodeTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s the 6-digit code on the slip your clinic gave you.'**
+  String get w13WelcomeCodeBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic code'**
+  String get w13WelcomeCodeLabel;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Link my record'**
+  String get w13WelcomeLinkCta;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn\'t match. Check it and try again. After too many tries, reception will need to help.'**
+  String get w13WelcomeWrongCode;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t have my code'**
+  String get w13WelcomeNoCodeLink;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'No code? We can still link it'**
+  String get w13WelcomeLostTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how you\'d like to prove the record is yours.'**
+  String get w13WelcomeLostBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send a code to the phone my clinic has'**
+  String get w13WelcomeOtpOption;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Only if the clinic checked your phone number'**
+  String get w13WelcomeOtpOptionHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Verify me at reception'**
+  String get w13WelcomeDeskOption;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Bring your original CNIC to your next visit'**
+  String get w13WelcomeDeskOptionHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code we sent'**
+  String get w13WelcomeOtpTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code to the phone your clinic has. It works for 10 minutes.'**
+  String get w13WelcomeOtpBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code'**
+  String get w13WelcomeOtpLabel;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Reception will link your record'**
+  String get w13WelcomeDeskTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'At your next visit:'**
+  String get w13WelcomeDeskLead;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Tell reception you want to link your Wumi account.'**
+  String get w13WelcomeDesk1;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Show your original CNIC (not a photocopy).'**
+  String get w13WelcomeDesk2;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Once they check it, your visits and health card appear here.'**
+  String get w13WelcomeDesk3;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Go to my home page'**
+  String get w13WelcomeGoHome;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Start over instead'**
+  String get w13WelcomeStartOver;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'How would you like to set up your profile?'**
+  String get w13WelcomeSetupTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your health history helps your doctor. You can add it now or at your first visit.'**
+  String get w13WelcomeSetupBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Set it up now'**
+  String get w13WelcomeSelfOnboard;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'About 10 to 15 minutes. Save and continue any time.'**
+  String get w13WelcomeSelfOnboardHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'My doctor will help me at my first visit'**
+  String get w13WelcomeDefer;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We only need a few basic details now.'**
+  String get w13WelcomeDeferHint;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Search for my clinic record again'**
+  String get w13WelcomeSearchAgain;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find a clinic record to link. You can still set up your profile now, or let your doctor help at your first visit.'**
+  String get w13WelcomeNoticeNoMatch;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for telling us. That record stays private. Let\'s set up your own profile.'**
+  String get w13WelcomeNoticeNotMe;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'It looks like a clinic already created a record for you. Find it here and link it to your account.'**
+  String get w13WelcomeNoticeExistingRecord;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We can\'t send a code for this record. Reception can check your ID and link it instead.'**
+  String get w13WelcomeNoticeOtpUnavailable;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'For your safety, this record can now only be linked at reception, after they check your original ID.'**
+  String get w13WelcomeNoticeLocked;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This record can\'t be linked online. Reception can check your ID and link it for you.'**
+  String get w13WelcomeNoticeCannotLink;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A few basic details'**
+  String get w13WelcomeIdentityTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Clinics need these to know it\'s you.'**
+  String get w13WelcomeIdentityBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get w13WelcomeGivenName;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get w13WelcomeFamilyName;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'ID document'**
+  String get w13WelcomeIdDocument;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC'**
+  String get w13WelcomeIdCnic;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'B-form (for a child)'**
+  String get w13WelcomeIdBform;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Passport'**
+  String get w13WelcomeIdPassport;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t have one yet'**
+  String get w13WelcomeIdNone;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get w13WelcomeIdNumber;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Why not?'**
+  String get w13WelcomeNoIdReason;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'My CNIC has not been issued yet'**
+  String get w13NoIdNotIssued;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'This is a child without a B-form yet'**
+  String get w13NoIdChild;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'My ID is lost or expired'**
+  String get w13NoIdLost;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'I will show my ID at my visit'**
+  String get w13NoIdShowAtVisit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Next: your health history'**
+  String get w13WelcomeIntakeTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us about allergies, medicines, past illnesses and your family. It takes about 10 to 15 minutes, and every section saves as you go.'**
+  String get w13WelcomeIntakeBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Start my health history'**
+  String get w13WelcomeIntakeCta;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all set for now'**
+  String get w13WelcomeWaitingTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your doctor or reception will help you add your health history at your first visit. You can book a visit now.'**
+  String get w13WelcomeWaitingBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find a doctor and book a visit'**
+  String get w13WelcomeBookVisit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Profile setup progress'**
+  String get w13WelcomeProgressLabel;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your health profile'**
+  String get w13CardStartTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Answer one question to get started.'**
+  String get w13CardStartBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get w13CardStart;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get w13CardContinue;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Find your clinic record'**
+  String get w13CardFindTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your CNIC to look for the record your clinic made.'**
+  String get w13CardFindBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your record?'**
+  String get w13CardConfirmTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Check the record we found and link it to your account.'**
+  String get w13CardConfirmBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Link your clinic record'**
+  String get w13CardCodeTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code your clinic gave you.'**
+  String get w13CardCodeBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter code'**
+  String get w13CardEnterCode;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your one-time code'**
+  String get w13CardOtpTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a code to the phone your clinic has.'**
+  String get w13CardOtpBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Bring your original CNIC to your next visit.'**
+  String get w13CardDeskBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'What to bring'**
+  String get w13CardWhatToBring;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose to do it now or with your doctor.'**
+  String get w13CardChooseBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your basic details'**
+  String get w13CardIdentityTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Name, date of birth and phone number.'**
+  String get w13CardIdentityBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your health history'**
+  String get w13CardIntakeTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'About 10 to 15 minutes. Save and come back any time.'**
+  String get w13CardIntakeBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your doctor will help you finish'**
+  String get w13CardWaitingTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll complete your health history at your first visit.'**
+  String get w13CardWaitingBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get w13CardDetails;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor (solo practice)'**
+  String get w13RegDoctorSolo;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Dentist (solo practice)'**
+  String get w13RegDentistSolo;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'After you confirm your email, you\'ll upload your PMDC certificate and degree. A reviewer checks them before patients can book you.'**
+  String get w13RegSoloNote;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice verification'**
+  String get w13PoTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Before patients can book you, a Wumi reviewer checks your PMDC registration and qualifications.'**
+  String get w13PoIntro;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your documents are with the reviewer. Check the status for updates.'**
+  String get w13PoAlreadySent;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor'**
+  String get w13PoTypeMedical;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Dentist'**
+  String get w13PoTypeDental;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'PMDC registration number'**
+  String get w13PoPmdcNumber;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Exactly as printed, for example 12345-P'**
+  String get w13PoPmdcHelp;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Registration type'**
+  String get w13PoCategory;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get w13PoCatFull;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent'**
+  String get w13PoCatPermanent;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary'**
+  String get w13PoCatTemporary;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your name as on the PMDC register'**
+  String get w13PoNameOnRegister;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Father\'s name on the register (optional)'**
+  String get w13PoFatherName;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your CNIC number (13 digits)'**
+  String get w13PoCnic;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Used only to check against the PMDC register.'**
+  String get w13PoCnicNote;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your PMDC specialties (up to 5)'**
+  String get w13PoSpecialties;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification for {name}'**
+  String w13PoQualificationFor(String name);
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Degree (for example FCPS)'**
+  String get w13PoDegree;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Institution'**
+  String get w13PoInstitution;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Year awarded'**
+  String get w13PoYear;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get w13PoCertificate;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get w13PoDocsTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, JPG, PNG or WebP, up to 10 MB each.'**
+  String get w13PoFileTypes;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'PMDC certificate'**
+  String get w13PoDocPmdc;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Basic degree (MBBS)'**
+  String get w13PoDocDegree;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Basic degree (BDS)'**
+  String get w13PoDocDegreeDental;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC front (optional)'**
+  String get w13PoDocCnicFront;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'CNIC back (optional)'**
+  String get w13PoDocCnicBack;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice photo (optional)'**
+  String get w13PoDocPhoto;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get w13PoUpload;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get w13PoReplace;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get w13PoRequired;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the highlighted fields and upload the required documents.'**
+  String get w13PoMissing;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send for review'**
+  String get w13PoSubmit;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Verification status'**
+  String get w13PoStatusTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewer\'s note'**
+  String get w13PoReviewerNote;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send your documents'**
+  String get w13PoContinueForm;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send the update'**
+  String get w13PoSendUpdate;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get w13PoRefresh;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send your documents'**
+  String get w13PoStNotStartedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your PMDC details and documents to start.'**
+  String get w13PoStNotStartedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Sent for review'**
+  String get w13PoStSubmittedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A Wumi reviewer will check your registration. Come back here to see the result.'**
+  String get w13PoStSubmittedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Being checked'**
+  String get w13PoStInReviewTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer is checking your registration now.'**
+  String get w13PoStInReviewBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'We need more information'**
+  String get w13PoStNeedsInfoTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Read the reviewer\'s note, then send the update.'**
+  String get w13PoStNeedsInfoBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re verified'**
+  String get w13PoStApprovedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up your practice: hours, fee, services and your public profile.'**
+  String get w13PoStApprovedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Not approved'**
+  String get w13PoStRejectedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Read the reason below. Contact Wumi support if you think this is wrong.'**
+  String get w13PoStRejectedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice suspended'**
+  String get w13PoStSuspendedTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Patients can\'t book you right now. Read the reason below and contact Wumi support.'**
+  String get w13PoStSuspendedBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Registration expired'**
+  String get w13PoStExpiredTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Your PMDC registration has expired on our records. Contact Wumi support to renew it.'**
+  String get w13PoStExpiredBody;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice setup'**
+  String get w13PoSetupTitle;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice name and address'**
+  String get w13PoSetupPractice;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Opening hours'**
+  String get w13PoSetupHours;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Fee and consultation types'**
+  String get w13PoSetupFee;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get w13PoSetupServices;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Public profile'**
+  String get w13PoSetupProfile;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Send profile for publishing'**
+  String get w13PoSetupPublish;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Open practice setup on the web'**
+  String get w13PoOpenWebSetup;
+
+  /// Wave 13 (Track 7)
+  ///
+  /// In en, this message translates to:
+  /// **'Practice setup is on the Wumi website. Sign in there with this account and open Practice setup.'**
+  String get w13PoWebSetupHint;
 }
 
 class _AppLocalizationsDelegate
@@ -12004,7 +14006,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en'].contains(locale.languageCode);
+      <String>['en', 'ur'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -12015,6 +14017,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
+    case 'ur':
+      return AppLocalizationsUr();
   }
 
   throw FlutterError(

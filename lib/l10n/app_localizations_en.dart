@@ -6911,4 +6911,1116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get staffReviewSubmit => 'Submit review';
+
+  @override
+  String get w13FcTitle => 'Find care';
+
+  @override
+  String get w13FcRedFlagsTitle => 'First, a safety check';
+
+  @override
+  String get w13FcRedFlagsBody => 'Is any of these happening right now?';
+
+  @override
+  String get w13FcNoneOfThese => 'None of these';
+
+  @override
+  String get w13FcContinue => 'Continue';
+
+  @override
+  String get w13FcCategoryTitle => 'What is bothering you most?';
+
+  @override
+  String get w13FcScaleHint =>
+      '0 means no pain or trouble. 10 means the worst you can imagine.';
+
+  @override
+  String get w13FcResultTitle => 'Who to see';
+
+  @override
+  String get w13FcUrgentToday => 'Get seen today.';
+
+  @override
+  String get w13FcSoonWeek => 'Get seen within a week.';
+
+  @override
+  String get w13FcRoutine => 'Book a routine appointment.';
+
+  @override
+  String get w13FcSelfCare =>
+      'This can usually be looked after at home. See a doctor if it gets worse or doesn\'t get better.';
+
+  @override
+  String w13FcFindSpecialist(String specialty) {
+    return 'Find $specialty';
+  }
+
+  @override
+  String get w13FcFindDoctor => 'Find a doctor';
+
+  @override
+  String get w13FcFindDentist => 'Find a dentist';
+
+  @override
+  String get w13FcDisclaimer =>
+      'This is guidance to help you choose where to go, not a diagnosis. If you feel worse, get help straight away.';
+
+  @override
+  String get w13FcBrowse => 'Browse doctors, dentists and clinics';
+
+  @override
+  String get w13FcEmergencyTitle => 'Emergency';
+
+  @override
+  String get w13FcEmergencyHeadline => 'This needs urgent help now';
+
+  @override
+  String get w13FcEmergencyBody =>
+      'Go to the nearest emergency department now, or call one of these numbers.';
+
+  @override
+  String w13FcCall(String label, String number) {
+    return 'Call $label ($number)';
+  }
+
+  @override
+  String get w13FcEmergencyNoBooking =>
+      'Don\'t wait for an appointment. If you can, ask someone to stay with you.';
+
+  @override
+  String get w13FcResultsTitle => 'Doctors and clinics';
+
+  @override
+  String get w13FcSearchHint => 'Name, specialty or service';
+
+  @override
+  String get w13FcCity => 'City or area';
+
+  @override
+  String get w13FcKindAll => 'All';
+
+  @override
+  String get w13FcKindDoctor => 'Doctors';
+
+  @override
+  String get w13FcKindDentist => 'Dentists';
+
+  @override
+  String get w13FcKindClinic => 'Clinics';
+
+  @override
+  String get w13FcKindHospital => 'Hospitals';
+
+  @override
+  String get w13FcComingSoonTitle => 'Coming soon';
+
+  @override
+  String get w13FcComingSoonBody =>
+      'The public directory isn\'t switched on yet. You can still book with your own clinic from Appointments.';
+
+  @override
+  String get w13FcNoResultsTitle => 'No matches';
+
+  @override
+  String get w13FcNoResultsBody =>
+      'Try another name, a nearby city, or fewer filters.';
+
+  @override
+  String get w13FcLoadMore => 'Show more';
+
+  @override
+  String get w13FcNextToday => 'Available today';
+
+  @override
+  String get w13FcNextTomorrow => 'Available tomorrow';
+
+  @override
+  String get w13FcNextWeek => 'Available this week';
+
+  @override
+  String get w13FcNextLater => 'Available later';
+
+  @override
+  String get w13FcPmdcVerified => 'PMDC verified';
+
+  @override
+  String w13FcPmdcNumber(String number) {
+    return 'PMDC verified · $number';
+  }
+
+  @override
+  String get w13FcSoloPractice => 'Own practice';
+
+  @override
+  String w13FcFee(String amount) {
+    return 'Fee $amount';
+  }
+
+  @override
+  String get w13FcProfileTitle => 'Profile';
+
+  @override
+  String get w13FcQualifications => 'Qualifications';
+
+  @override
+  String get w13FcBookTitle => 'Book an appointment';
+
+  @override
+  String w13FcBookAt(String place) {
+    return 'Book at $place';
+  }
+
+  @override
+  String get w13FcNotBookable =>
+      'Online booking isn\'t open for this doctor yet.';
+
+  @override
+  String get w13FcServices => 'Services';
+
+  @override
+  String get w13FcDepartments => 'Departments';
+
+  @override
+  String get w13FcDoctorsHere => 'Doctors here';
+
+  @override
+  String get w13HhTitle => 'Health history';
+
+  @override
+  String get w13HhIntro =>
+      'Tell your clinic about your health before your visit. Answer what you can. You can skip anything.';
+
+  @override
+  String w13HhProgress(int done, int total) {
+    return '$done of $total sections done';
+  }
+
+  @override
+  String get w13HhReportedChip => 'Reported by you';
+
+  @override
+  String get w13HhReportedNote =>
+      'Your answers stay marked \"Reported by you\" until a clinician checks them.';
+
+  @override
+  String get w13HhProxyBanner =>
+      'You are filling this in for someone you care for.';
+
+  @override
+  String get w13HhSubmittedBanner =>
+      'You have sent this to your clinic. You can still update it and send it again.';
+
+  @override
+  String get w13HhShareToggle =>
+      'Let clinics I visit in future see these answers';
+
+  @override
+  String get w13HhSubmit => 'Send to my clinic';
+
+  @override
+  String get w13HhSubmitAgain => 'Send the updated answers';
+
+  @override
+  String get w13HhSubmitted =>
+      'Sent. Your clinic can see it before your visit.';
+
+  @override
+  String get w13HhAddIdentity => 'Add your basic details';
+
+  @override
+  String get w13HhRetry => 'Try again';
+
+  @override
+  String get w13HhSave => 'Save';
+
+  @override
+  String get w13HhSaved => 'Saved.';
+
+  @override
+  String get w13HhQueued =>
+      'Saved on this phone. It will send when you\'re back online.';
+
+  @override
+  String get w13HhSkip => 'Skip for now';
+
+  @override
+  String get w13HhDecline => 'Prefer not to say';
+
+  @override
+  String get w13HhAddItem => 'Add';
+
+  @override
+  String get w13HhRemoveItem => 'Remove';
+
+  @override
+  String get w13HhDone => 'Done';
+
+  @override
+  String get w13HhEmptyItems => 'Nothing added yet.';
+
+  @override
+  String get w13HhLockedTitle => 'Already checked by your clinic';
+
+  @override
+  String get w13HhLockedNote =>
+      'A clinician has checked these, so you can\'t change them here. Tell your clinic if something is wrong.';
+
+  @override
+  String get w13HhProtected => 'Protected in your Vault';
+
+  @override
+  String w13HhCheckField(String field) {
+    return 'Check \"$field\".';
+  }
+
+  @override
+  String get w13HhPickDate => 'Pick a date';
+
+  @override
+  String get w13HhClear => 'Clear';
+
+  @override
+  String get w13LabTitle => 'Lab tests';
+
+  @override
+  String get w13LabOrdersTitle => 'Tests your doctor ordered';
+
+  @override
+  String get w13LabNoOrders => 'No tests waiting to be booked.';
+
+  @override
+  String w13LabOrderedBy(String name) {
+    return 'Ordered by $name';
+  }
+
+  @override
+  String get w13LabBookingsTitle => 'My lab bookings';
+
+  @override
+  String get w13LabNoBookings => 'You have no lab bookings.';
+
+  @override
+  String get w13LabBookingOff =>
+      'Booking lab visits in the app isn\'t switched on yet. Call the lab to book.';
+
+  @override
+  String get w13LabSearchTitle => 'Find a lab';
+
+  @override
+  String get w13LabSearchHint => 'Test or lab name';
+
+  @override
+  String get w13LabHomeOnly => 'Only labs that collect at home';
+
+  @override
+  String get w13LabSearch => 'Search';
+
+  @override
+  String get w13LabComingSoonBody => 'Lab search isn\'t switched on yet.';
+
+  @override
+  String get w13LabHomeAvailable => 'Home collection';
+
+  @override
+  String get w13LabStRequested => 'Requested, waiting for the lab';
+
+  @override
+  String get w13LabStConfirmed => 'Confirmed';
+
+  @override
+  String get w13LabStCollected => 'Sample collected';
+
+  @override
+  String get w13LabStCancelled => 'Cancelled';
+
+  @override
+  String get w13LabStNoShow => 'Missed';
+
+  @override
+  String get w13LabModeVisit => 'Visit the lab';
+
+  @override
+  String get w13LabModeHome => 'Home collection';
+
+  @override
+  String get w13LabPromptCare =>
+      'A result needs attention. Contact your doctor today.';
+
+  @override
+  String get w13LabCancel => 'Cancel booking';
+
+  @override
+  String get w13LabProfileTitle => 'Lab';
+
+  @override
+  String w13LabHomeArea(String city, String fee) {
+    return 'Home collection in $city: $fee';
+  }
+
+  @override
+  String get w13LabTestsTitle => 'Tests';
+
+  @override
+  String get w13LabNeedsOrder => 'Needs a doctor\'s order';
+
+  @override
+  String get w13LabBook => 'Book';
+
+  @override
+  String get w13LabBookTitle => 'Book a lab test';
+
+  @override
+  String w13LabPreparation(String text) {
+    return 'Before the test: $text';
+  }
+
+  @override
+  String get w13LabWhen => 'When would you like to go?';
+
+  @override
+  String get w13LabWhenHelp =>
+      'Pick a day in the next 30 days. The lab will confirm or suggest another time.';
+
+  @override
+  String get w13LabPickTime => 'Pick a time';
+
+  @override
+  String get w13LabPastTime => 'Choose a time later than now.';
+
+  @override
+  String get w13LabAddressLine => 'House and street';
+
+  @override
+  String get w13LabArea => 'Area';
+
+  @override
+  String get w13LabCity => 'City';
+
+  @override
+  String get w13LabPhone => 'Phone number for the collector';
+
+  @override
+  String get w13LabSendRequest => 'Send booking request';
+
+  @override
+  String get w13LabRequestedTitle => 'Request sent';
+
+  @override
+  String get w13LabRequestedBody =>
+      'The lab will confirm your time. You\'ll see the status under My lab bookings.';
+
+  @override
+  String get w13HomeFindCare => 'Find care';
+
+  @override
+  String get w13HomeHealthHistory => 'Health history';
+
+  @override
+  String get w13HomeLabTests => 'Lab tests';
+
+  @override
+  String get w13ErrOffline =>
+      'You\'re offline. Check your connection and try again.';
+
+  @override
+  String get w13ErrRateLimited =>
+      'Too many tries. Wait a few minutes, then try again.';
+
+  @override
+  String get w13ErrVersionConflict =>
+      'This changed on another device. We loaded the latest version. Check it and try again.';
+
+  @override
+  String get w13ErrInvalidIdentifier =>
+      'Enter the 13-digit number from the CNIC or B-form.';
+
+  @override
+  String get w13ErrInvalidPhone => 'Enter a mobile number like 0300 1234567.';
+
+  @override
+  String get w13ErrMinimumIdentity =>
+      'Add your name, date of birth, sex and mobile number first.';
+
+  @override
+  String get w13ErrExistingRecord =>
+      'A clinic already registered this ID. Find that record and link it instead.';
+
+  @override
+  String get w13ErrOtpExpired =>
+      'That code has expired. Ask for a new one or use reception.';
+
+  @override
+  String get w13ErrIllegalTransition =>
+      'This step is already done. We\'ve taken you to your next step.';
+
+  @override
+  String get w13ErrInvalidInput =>
+      'Some answers need checking. Look at the highlighted fields and try again.';
+
+  @override
+  String get w13ErrDescriptionRequired =>
+      'Describe it in your own words, or pick it from the list.';
+
+  @override
+  String get w13ErrFeatureOff =>
+      'This isn\'t switched on yet. Please try again later.';
+
+  @override
+  String get w13ErrListingNotFound =>
+      'We couldn\'t find that page. It may no longer be listed.';
+
+  @override
+  String get w13ErrOrderRequired =>
+      'This test needs a doctor\'s order. Book a doctor first.';
+
+  @override
+  String get w13ErrSelfOrderOff =>
+      'Booking this test without a doctor\'s order isn\'t available yet.';
+
+  @override
+  String get w13ErrHomeCollectionUnavailable =>
+      'This lab doesn\'t collect samples at home in your area. Choose a lab visit.';
+
+  @override
+  String get w13ErrAddressRequired => 'Add your address for home collection.';
+
+  @override
+  String get w13ErrBookingNotCancellable =>
+      'This booking can no longer be cancelled here. Call the lab.';
+
+  @override
+  String get w13ErrNotPendingPractitioner =>
+      'Only a new doctor or dentist account waiting for checks can send this.';
+
+  @override
+  String get w13ErrSpecialtyRequired => 'Add at least one PMDC specialty.';
+
+  @override
+  String get w13ErrDentalSpecialtyRequired =>
+      'A dental practice needs at least one dental specialty.';
+
+  @override
+  String get w13ErrMedicalSpecialtyRequired =>
+      'A medical practice needs at least one medical specialty.';
+
+  @override
+  String get w13ErrQualificationEvidence =>
+      'Add the degree, institution, year and certificate for each specialty, plus your PMDC certificate and degree.';
+
+  @override
+  String get w13ErrRegistrationNumber =>
+      'Enter your PMDC number exactly as it is printed, for example 12345-P.';
+
+  @override
+  String get w13ErrDuplicateRequest =>
+      'You already have an application being checked.';
+
+  @override
+  String get w13ErrFileTooLarge =>
+      'That file is too big. Use a file under 10 MB.';
+
+  @override
+  String get w13ErrUnsupportedFile => 'Use a PDF, JPG, PNG or WebP file.';
+
+  @override
+  String get w13ErrNotAuthorized =>
+      'You can\'t do this from this account. Sign in again, or ask the clinic.';
+
+  @override
+  String get w13ErrGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get w13FieldRequired => 'Required';
+
+  @override
+  String get w13SaveContinue => 'Save and continue';
+
+  @override
+  String get w13WelcomeAppBar => 'Set up your profile';
+
+  @override
+  String w13WelcomeStepOf(int n, int total) {
+    return 'Step $n of $total';
+  }
+
+  @override
+  String get w13WelcomeLoadFailed =>
+      'We couldn\'t load your setup progress. Go back and try again.';
+
+  @override
+  String get w13WelcomeNotNow => 'Not now, take me to my home page';
+
+  @override
+  String get w13WelcomeLinked =>
+      'Your clinic record is now linked to this account.';
+
+  @override
+  String get w13WelcomeQuestionTitle =>
+      'Have you been to a Wumi clinic before?';
+
+  @override
+  String get w13WelcomeQuestionBody =>
+      'If a clinic already registered you, we can link that record to this account.';
+
+  @override
+  String get w13WelcomeAnswerYes => 'Yes, I have';
+
+  @override
+  String get w13WelcomeAnswerYesHint => 'Find my record';
+
+  @override
+  String get w13WelcomeAnswerNotSure => 'I\'m not sure';
+
+  @override
+  String get w13WelcomeAnswerNotSureHint => 'Check if a clinic registered me';
+
+  @override
+  String get w13WelcomeAnswerNo => 'No, this is my first time';
+
+  @override
+  String get w13WelcomeAnswerNoHint => 'Set up my profile';
+
+  @override
+  String get w13WelcomeFindTitle => 'Find your clinic record';
+
+  @override
+  String get w13WelcomeFindNotSureTitle =>
+      'Let\'s check if a clinic registered you';
+
+  @override
+  String get w13WelcomeFindBody =>
+      'Enter the CNIC or B-form number the clinic used.';
+
+  @override
+  String get w13WelcomeIdentifierLabel => 'CNIC or B-form number';
+
+  @override
+  String get w13WelcomeIdentifierHelper => '13 digits, with or without dashes';
+
+  @override
+  String get w13WelcomeWhyCnic => 'Why we ask for your CNIC';
+
+  @override
+  String get w13WelcomeWhyCnicBody =>
+      'Clinics register patients by CNIC. We only show part of a record we find, and a CNIC alone never links it. You also need the clinic code, or reception checks your ID.';
+
+  @override
+  String get w13WelcomeFindCta => 'Search';
+
+  @override
+  String get w13WelcomeConfirmTitle => 'Is this you?';
+
+  @override
+  String get w13WelcomeMaskedInitials => 'Name initials';
+
+  @override
+  String get w13WelcomeMaskedBirthYear => 'Year of birth';
+
+  @override
+  String get w13WelcomeMaskedId => 'ID number';
+
+  @override
+  String get w13WelcomeNotShown => 'Not shown';
+
+  @override
+  String get w13WelcomeConfirmBody =>
+      'To keep records safe, you need one more check before we link it.';
+
+  @override
+  String get w13WelcomeHaveCode => 'Yes, I have my clinic code';
+
+  @override
+  String get w13WelcomeHaveCodeHint =>
+      'The 6-digit code on the slip from your clinic';
+
+  @override
+  String get w13WelcomeNoCode => 'Yes, but I don\'t have a code';
+
+  @override
+  String get w13WelcomeNoCodeHint => 'Lost it or never got one';
+
+  @override
+  String get w13WelcomeNotMe => 'No, this isn\'t me';
+
+  @override
+  String get w13WelcomeNotMeHint => 'Set up my own profile instead';
+
+  @override
+  String get w13WelcomeCodeTitle => 'Enter your clinic code';
+
+  @override
+  String get w13WelcomeCodeBody =>
+      'It\'s the 6-digit code on the slip your clinic gave you.';
+
+  @override
+  String get w13WelcomeCodeLabel => 'Clinic code';
+
+  @override
+  String get w13WelcomeLinkCta => 'Link my record';
+
+  @override
+  String get w13WelcomeWrongCode =>
+      'That code didn\'t match. Check it and try again. After too many tries, reception will need to help.';
+
+  @override
+  String get w13WelcomeNoCodeLink => 'I don\'t have my code';
+
+  @override
+  String get w13WelcomeLostTitle => 'No code? We can still link it';
+
+  @override
+  String get w13WelcomeLostBody =>
+      'Choose how you\'d like to prove the record is yours.';
+
+  @override
+  String get w13WelcomeOtpOption => 'Send a code to the phone my clinic has';
+
+  @override
+  String get w13WelcomeOtpOptionHint =>
+      'Only if the clinic checked your phone number';
+
+  @override
+  String get w13WelcomeDeskOption => 'Verify me at reception';
+
+  @override
+  String get w13WelcomeDeskOptionHint =>
+      'Bring your original CNIC to your next visit';
+
+  @override
+  String get w13WelcomeOtpTitle => 'Enter the code we sent';
+
+  @override
+  String get w13WelcomeOtpBody =>
+      'We sent a 6-digit code to the phone your clinic has. It works for 10 minutes.';
+
+  @override
+  String get w13WelcomeOtpLabel => 'One-time code';
+
+  @override
+  String get w13WelcomeDeskTitle => 'Reception will link your record';
+
+  @override
+  String get w13WelcomeDeskLead => 'At your next visit:';
+
+  @override
+  String get w13WelcomeDesk1 =>
+      'Tell reception you want to link your Wumi account.';
+
+  @override
+  String get w13WelcomeDesk2 => 'Show your original CNIC (not a photocopy).';
+
+  @override
+  String get w13WelcomeDesk3 =>
+      'Once they check it, your visits and health card appear here.';
+
+  @override
+  String get w13WelcomeGoHome => 'Go to my home page';
+
+  @override
+  String get w13WelcomeStartOver => 'Start over instead';
+
+  @override
+  String get w13WelcomeSetupTitle =>
+      'How would you like to set up your profile?';
+
+  @override
+  String get w13WelcomeSetupBody =>
+      'Your health history helps your doctor. You can add it now or at your first visit.';
+
+  @override
+  String get w13WelcomeSelfOnboard => 'Set it up now';
+
+  @override
+  String get w13WelcomeSelfOnboardHint =>
+      'About 10 to 15 minutes. Save and continue any time.';
+
+  @override
+  String get w13WelcomeDefer => 'My doctor will help me at my first visit';
+
+  @override
+  String get w13WelcomeDeferHint => 'We only need a few basic details now.';
+
+  @override
+  String get w13WelcomeSearchAgain => 'Search for my clinic record again';
+
+  @override
+  String get w13WelcomeNoticeNoMatch =>
+      'We couldn\'t find a clinic record to link. You can still set up your profile now, or let your doctor help at your first visit.';
+
+  @override
+  String get w13WelcomeNoticeNotMe =>
+      'Thanks for telling us. That record stays private. Let\'s set up your own profile.';
+
+  @override
+  String get w13WelcomeNoticeExistingRecord =>
+      'It looks like a clinic already created a record for you. Find it here and link it to your account.';
+
+  @override
+  String get w13WelcomeNoticeOtpUnavailable =>
+      'We can\'t send a code for this record. Reception can check your ID and link it instead.';
+
+  @override
+  String get w13WelcomeNoticeLocked =>
+      'For your safety, this record can now only be linked at reception, after they check your original ID.';
+
+  @override
+  String get w13WelcomeNoticeCannotLink =>
+      'This record can\'t be linked online. Reception can check your ID and link it for you.';
+
+  @override
+  String get w13WelcomeIdentityTitle => 'A few basic details';
+
+  @override
+  String get w13WelcomeIdentityBody => 'Clinics need these to know it\'s you.';
+
+  @override
+  String get w13WelcomeGivenName => 'First name';
+
+  @override
+  String get w13WelcomeFamilyName => 'Family name';
+
+  @override
+  String get w13WelcomeIdDocument => 'ID document';
+
+  @override
+  String get w13WelcomeIdCnic => 'CNIC';
+
+  @override
+  String get w13WelcomeIdBform => 'B-form (for a child)';
+
+  @override
+  String get w13WelcomeIdPassport => 'Passport';
+
+  @override
+  String get w13WelcomeIdNone => 'I don\'t have one yet';
+
+  @override
+  String get w13WelcomeIdNumber => 'ID number';
+
+  @override
+  String get w13WelcomeNoIdReason => 'Why not?';
+
+  @override
+  String get w13NoIdNotIssued => 'My CNIC has not been issued yet';
+
+  @override
+  String get w13NoIdChild => 'This is a child without a B-form yet';
+
+  @override
+  String get w13NoIdLost => 'My ID is lost or expired';
+
+  @override
+  String get w13NoIdShowAtVisit => 'I will show my ID at my visit';
+
+  @override
+  String get w13WelcomeIntakeTitle => 'Next: your health history';
+
+  @override
+  String get w13WelcomeIntakeBody =>
+      'Tell us about allergies, medicines, past illnesses and your family. It takes about 10 to 15 minutes, and every section saves as you go.';
+
+  @override
+  String get w13WelcomeIntakeCta => 'Start my health history';
+
+  @override
+  String get w13WelcomeWaitingTitle => 'You\'re all set for now';
+
+  @override
+  String get w13WelcomeWaitingBody =>
+      'Your doctor or reception will help you add your health history at your first visit. You can book a visit now.';
+
+  @override
+  String get w13WelcomeBookVisit => 'Find a doctor and book a visit';
+
+  @override
+  String get w13WelcomeProgressLabel => 'Profile setup progress';
+
+  @override
+  String get w13CardStartTitle => 'Set up your health profile';
+
+  @override
+  String get w13CardStartBody => 'Answer one question to get started.';
+
+  @override
+  String get w13CardStart => 'Start';
+
+  @override
+  String get w13CardContinue => 'Continue';
+
+  @override
+  String get w13CardFindTitle => 'Find your clinic record';
+
+  @override
+  String get w13CardFindBody =>
+      'Enter your CNIC to look for the record your clinic made.';
+
+  @override
+  String get w13CardConfirmTitle => 'Is this your record?';
+
+  @override
+  String get w13CardConfirmBody =>
+      'Check the record we found and link it to your account.';
+
+  @override
+  String get w13CardCodeTitle => 'Link your clinic record';
+
+  @override
+  String get w13CardCodeBody => 'Enter the code your clinic gave you.';
+
+  @override
+  String get w13CardEnterCode => 'Enter code';
+
+  @override
+  String get w13CardOtpTitle => 'Enter your one-time code';
+
+  @override
+  String get w13CardOtpBody => 'We sent a code to the phone your clinic has.';
+
+  @override
+  String get w13CardDeskBody => 'Bring your original CNIC to your next visit.';
+
+  @override
+  String get w13CardWhatToBring => 'What to bring';
+
+  @override
+  String get w13CardChooseBody => 'Choose to do it now or with your doctor.';
+
+  @override
+  String get w13CardIdentityTitle => 'Add your basic details';
+
+  @override
+  String get w13CardIdentityBody => 'Name, date of birth and phone number.';
+
+  @override
+  String get w13CardIntakeTitle => 'Add your health history';
+
+  @override
+  String get w13CardIntakeBody =>
+      'About 10 to 15 minutes. Save and come back any time.';
+
+  @override
+  String get w13CardWaitingTitle => 'Your doctor will help you finish';
+
+  @override
+  String get w13CardWaitingBody =>
+      'We\'ll complete your health history at your first visit.';
+
+  @override
+  String get w13CardDetails => 'Details';
+
+  @override
+  String get w13RegDoctorSolo => 'Doctor (solo practice)';
+
+  @override
+  String get w13RegDentistSolo => 'Dentist (solo practice)';
+
+  @override
+  String get w13RegSoloNote =>
+      'After you confirm your email, you\'ll upload your PMDC certificate and degree. A reviewer checks them before patients can book you.';
+
+  @override
+  String get w13PoTitle => 'Practice verification';
+
+  @override
+  String get w13PoIntro =>
+      'Before patients can book you, a Wumi reviewer checks your PMDC registration and qualifications.';
+
+  @override
+  String get w13PoAlreadySent =>
+      'Your documents are with the reviewer. Check the status for updates.';
+
+  @override
+  String get w13PoTypeMedical => 'Doctor';
+
+  @override
+  String get w13PoTypeDental => 'Dentist';
+
+  @override
+  String get w13PoPmdcNumber => 'PMDC registration number';
+
+  @override
+  String get w13PoPmdcHelp => 'Exactly as printed, for example 12345-P';
+
+  @override
+  String get w13PoCategory => 'Registration type';
+
+  @override
+  String get w13PoCatFull => 'Full';
+
+  @override
+  String get w13PoCatPermanent => 'Permanent';
+
+  @override
+  String get w13PoCatTemporary => 'Temporary';
+
+  @override
+  String get w13PoNameOnRegister => 'Your name as on the PMDC register';
+
+  @override
+  String get w13PoFatherName => 'Father\'s name on the register (optional)';
+
+  @override
+  String get w13PoCnic => 'Your CNIC number (13 digits)';
+
+  @override
+  String get w13PoCnicNote => 'Used only to check against the PMDC register.';
+
+  @override
+  String get w13PoSpecialties => 'Your PMDC specialties (up to 5)';
+
+  @override
+  String w13PoQualificationFor(String name) {
+    return 'Qualification for $name';
+  }
+
+  @override
+  String get w13PoDegree => 'Degree (for example FCPS)';
+
+  @override
+  String get w13PoInstitution => 'Institution';
+
+  @override
+  String get w13PoYear => 'Year awarded';
+
+  @override
+  String get w13PoCertificate => 'Certificate';
+
+  @override
+  String get w13PoDocsTitle => 'Documents';
+
+  @override
+  String get w13PoFileTypes => 'PDF, JPG, PNG or WebP, up to 10 MB each.';
+
+  @override
+  String get w13PoDocPmdc => 'PMDC certificate';
+
+  @override
+  String get w13PoDocDegree => 'Basic degree (MBBS)';
+
+  @override
+  String get w13PoDocDegreeDental => 'Basic degree (BDS)';
+
+  @override
+  String get w13PoDocCnicFront => 'CNIC front (optional)';
+
+  @override
+  String get w13PoDocCnicBack => 'CNIC back (optional)';
+
+  @override
+  String get w13PoDocPhoto => 'Practice photo (optional)';
+
+  @override
+  String get w13PoUpload => 'Upload';
+
+  @override
+  String get w13PoReplace => 'Replace';
+
+  @override
+  String get w13PoRequired => 'Required';
+
+  @override
+  String get w13PoMissing =>
+      'Fill in the highlighted fields and upload the required documents.';
+
+  @override
+  String get w13PoSubmit => 'Send for review';
+
+  @override
+  String get w13PoStatusTitle => 'Verification status';
+
+  @override
+  String get w13PoReviewerNote => 'Reviewer\'s note';
+
+  @override
+  String get w13PoContinueForm => 'Send your documents';
+
+  @override
+  String get w13PoSendUpdate => 'Send the update';
+
+  @override
+  String get w13PoRefresh => 'Check again';
+
+  @override
+  String get w13PoStNotStartedTitle => 'Send your documents';
+
+  @override
+  String get w13PoStNotStartedBody =>
+      'Add your PMDC details and documents to start.';
+
+  @override
+  String get w13PoStSubmittedTitle => 'Sent for review';
+
+  @override
+  String get w13PoStSubmittedBody =>
+      'A Wumi reviewer will check your registration. Come back here to see the result.';
+
+  @override
+  String get w13PoStInReviewTitle => 'Being checked';
+
+  @override
+  String get w13PoStInReviewBody =>
+      'A reviewer is checking your registration now.';
+
+  @override
+  String get w13PoStNeedsInfoTitle => 'We need more information';
+
+  @override
+  String get w13PoStNeedsInfoBody =>
+      'Read the reviewer\'s note, then send the update.';
+
+  @override
+  String get w13PoStApprovedTitle => 'You\'re verified';
+
+  @override
+  String get w13PoStApprovedBody =>
+      'Finish setting up your practice: hours, fee, services and your public profile.';
+
+  @override
+  String get w13PoStRejectedTitle => 'Not approved';
+
+  @override
+  String get w13PoStRejectedBody =>
+      'Read the reason below. Contact Wumi support if you think this is wrong.';
+
+  @override
+  String get w13PoStSuspendedTitle => 'Practice suspended';
+
+  @override
+  String get w13PoStSuspendedBody =>
+      'Patients can\'t book you right now. Read the reason below and contact Wumi support.';
+
+  @override
+  String get w13PoStExpiredTitle => 'Registration expired';
+
+  @override
+  String get w13PoStExpiredBody =>
+      'Your PMDC registration has expired on our records. Contact Wumi support to renew it.';
+
+  @override
+  String get w13PoSetupTitle => 'Practice setup';
+
+  @override
+  String get w13PoSetupPractice => 'Practice name and address';
+
+  @override
+  String get w13PoSetupHours => 'Opening hours';
+
+  @override
+  String get w13PoSetupFee => 'Fee and consultation types';
+
+  @override
+  String get w13PoSetupServices => 'Services';
+
+  @override
+  String get w13PoSetupProfile => 'Public profile';
+
+  @override
+  String get w13PoSetupPublish => 'Send profile for publishing';
+
+  @override
+  String get w13PoOpenWebSetup => 'Open practice setup on the web';
+
+  @override
+  String get w13PoWebSetupHint =>
+      'Practice setup is on the Wumi website. Sign in there with this account and open Practice setup.';
 }

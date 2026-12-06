@@ -369,6 +369,60 @@ abstract final class RouteNames {
   /// + the A4d already-claimed branch. Reached from the debug jump-menu.
   static const String claimProbe = '/patient/claim-probe';
 
+  // ── Wave 13 Track 7: onboarding, intake, find care, labs, solo practice ──
+  // Paths mirror the web routes in WAVE13-CONTRACTS.md §4 so a shared link
+  // means the same thing on both. Names are the contract's frozen list.
+
+  /// "Have you been to a Wumi clinic before?" (first-run redirect target).
+  static const String welcome = '/patient/welcome';
+
+  /// One branch step: question, find, confirm, code, lost, otp, desk, setup,
+  /// identity, intake, waiting.
+  static const String welcomeStep = '/patient/welcome/:step';
+
+  /// Health-history intake overview (sections, progress, submit).
+  static const String healthHistory = '/patient/health-history';
+
+  /// One intake section (`:section` is a frozen section key).
+  static const String healthHistorySection = '/patient/health-history/:section';
+
+  /// Find care: warning signs, then area and questions, then specialty.
+  static const String findCare = '/patient/find-care';
+
+  /// Directory results for a specialty (`?specialty=&kind=`).
+  static const String findCareResults = '/patient/find-care/results';
+
+  /// A doctor's or dentist's public profile.
+  static const String practitionerProfile = '/patient/find-care/doctors/:slug';
+
+  /// A clinic's or hospital's public profile.
+  static const String facilityProfile = '/patient/find-care/places/:slug';
+
+  /// Lab tests: my orders, my bookings, lab search.
+  static const String labSearch = '/patient/lab-tests';
+
+  /// A lab's test menu.
+  /// (Contract name `labProfile` is already the lab-staff profile tab, so this
+  /// one carries the `patient` prefix.)
+  static const String patientLabProfile = '/patient/lab-tests/labs/:slug';
+
+  /// Book a lab visit or home collection (`?lab=&order=&offering=`).
+  static const String labBooking = '/patient/lab-tests/book';
+
+  /// Solo doctor/dentist credential submission (pending applicants).
+  static const String practiceOnboarding = '/practice/setup';
+
+  /// Credential review status, and the hand-off to web practice setup.
+  static const String practiceOnboardingStatus = '/practice/setup/status';
+
+  static String welcomeStepPath(String slug) => '$welcome/$slug';
+  static String healthHistorySectionPath(String key) => '$healthHistory/$key';
+  static String practitionerProfilePath(String slug) =>
+      '$findCare/doctors/${Uri.encodeComponent(slug)}';
+  static String facilityProfilePath(String slug) =>
+      '$findCare/places/${Uri.encodeComponent(slug)}';
+  static String patientLabProfilePath(String slug) => '$labSearch/labs/${Uri.encodeComponent(slug)}';
+
   // ── Clinician lookup / register / open (Phase 4, Plan 04-02, ENC-01) ─────
   // Account-shared by doctor + nurse (NOT owned by a single role prefix), like
   // the /account and /vault surfaces — both clinician shells reach them.

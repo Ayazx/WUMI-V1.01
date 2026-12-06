@@ -25,6 +25,8 @@ import 'widgets/password_strength_indicator.dart';
 const List<String> kSelectableSignupRoles = <String>[
   'patient',
   'doctor',
+  kSoloDoctorChoice,
+  kSoloDentistChoice,
   'nurse',
   'lab_technician',
   'lab_admin',
@@ -33,6 +35,13 @@ const List<String> kSelectableSignupRoles = <String>[
   'hospital_admin',
   'other',
 ];
+
+/// Wave 13 (T3/T7): a doctor or dentist opening their own practice. Both request
+/// the `doctor` role with `role_request_reason = 'solo_practice:<type>'`, no
+/// registration code and no specialties at sign-up; the PMDC credential flow
+/// (`/practice/setup`) collects those after email verification.
+const String kSoloDoctorChoice = 'solo_doctor';
+const String kSoloDentistChoice = 'solo_dentist';
 
 /// The staff roles (everything except patient + other) — these show the
 /// "Do you have a registration code?" question.
@@ -64,6 +73,10 @@ String _roleLabel(AppLocalizations l, String role) {
       return l.roleLabClinicAdmin;
     case 'hospital_admin':
       return l.roleLabHospitalAdmin;
+    case kSoloDoctorChoice:
+      return l.w13RegDoctorSolo;
+    case kSoloDentistChoice:
+      return l.w13RegDentistSolo;
     case 'other':
       return l.authRoleOther;
     default:
@@ -121,6 +134,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _selectedRole != null && _staffSignupRoles.contains(_selectedRole);
   bool get _isOther => _selectedRole == 'other';
   bool get _isDoctor => _selectedRole == 'doctor';
+  bool get _isSolo =>
+      _selectedRole == kSoloDoctorChoice || _selectedRole == kSoloDentistChoice;
 
   @override
   void dispose() {
@@ -156,11 +171,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    final role = _selectedRole!;
+    final role = _isSolo ? 'doctor' : _selectedRole!;
     // A code is sent only on the staff + "Yes, I have a code" path.
     final code = (_isStaff && _hasCode) ? _codeCtrl.text.trim() : null;
-    // The explanation is sent only on the "Other" path.
-    final reason = _isOther ? _reasonCtrl.text.trim() : null;
+    // The explanation is sent only on the "Other" path; a solo applicant's
+    // reason names the practice type the credential flow will ask about.
+    final reason = _isOther
+        ? _reasonCtrl.text.trim()
+        : _isSolo
+            ? 'solo_practice:${_selectedRole == kSoloDentistChoice ? 'dental' : 'medical'}'
+            : null;
 
     await ref.read(authActionsProvider.notifier).signUp(
           email: _emailCtrl.text.trim(),
@@ -305,6 +325,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           icon: Icons.schedule,
                         ),
                       ],
+                    ],
+                    // ── Solo doctor/dentist: what happens after sign-up ────
+                    if (_isSolo) ...[
+                      SizedBox(height: dimens.md),
+                      AuthInfoRegion(
+                        message: l10n.w13RegSoloNote,
+                        icon: Icons.verified_user_outlined,
+                      ),
                     ],
                     // ── Doctor: mandatory, multi-valued specialty (D7-10) ──
                     // A field addition to this already-approved composition: it

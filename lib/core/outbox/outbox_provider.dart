@@ -190,6 +190,35 @@ class OutboxReplayServiceNotifier extends _$OutboxReplayServiceNotifier {
             }
           }
 
+          // ── Wave 13 intakeSectionSave: request-idempotent + section CAS. ──────────────────
+          // Replayed straight to api_save_intake_section with the ORIGINAL key as
+          // p_request_id (a replay after success returns the stored answer) and the
+          // section version captured at enqueue as p_base_version. Not routed through
+          // api_replay_outbox_write: the section version is its own guard. A refusal
+          // (version_conflict, invalid payload, not_authorized) is kept for the human.
+          if (entry.eligibleOp == 'intake_section_save' ||
+              entry.operation == 'api_save_intake_section') {
+            final intakeParams = Map<String, dynamic>.from(decoded)
+              ..['p_base_version'] = (decoded['_base_version'] as num?)?.toInt() ?? 0
+              ..remove('_base_version')
+              ..remove('_patient_id')
+              ..['p_request_id'] = entry.idempotencyKey;
+            try {
+              final result = await replayRpc('api_save_intake_section', params: intakeParams);
+              return result is Map && result['section'] != null;
+            } on PostgrestException catch (e) {
+              final m = e.message;
+              if (m.contains('version_conflict') ||
+                  m.contains('invalid_section') ||
+                  m.contains('uncoded_entry_requires_description') ||
+                  m.contains('not_authorized') ||
+                  m.contains('not_authenticated')) {
+                await db.markConflict(entry.id);
+              }
+              return false;
+            }
+          }
+
           // `_base_version` is the replay baseline, not an argument of the
           // target RPC. Pull it out of the encrypted envelope and hand it to
           // the database-owned conflict guard BEFORE applying anything.

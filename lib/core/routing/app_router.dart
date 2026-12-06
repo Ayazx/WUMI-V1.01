@@ -59,6 +59,12 @@ import '../../features/medical_info/presentation/medical_info_screen.dart';
 import '../../features/reports/presentation/reports_list_screen.dart';
 import '../../features/trends/presentation/trends_hub_screen.dart';
 import '../../features/nurse/presentation/nurse_home_screen.dart';
+import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/onboarding/providers/onboarding_providers.dart';
+import '../../features/find_care/presentation/find_care_screens.dart';
+import '../../features/find_care/presentation/lab_screens.dart';
+import '../../features/health_history/presentation/health_history_screens.dart';
+import '../../features/practice_onboarding/presentation/practice_onboarding_screens.dart';
 import '../../features/offline/presentation/outbox_dead_letter_screen.dart';
 import '../../features/patient/presentation/claim_probe_screen.dart';
 import '../../features/patient/presentation/claim_redeem_screen.dart';
@@ -379,6 +385,11 @@ final _authRoutes = <RouteBase>[
     path: RouteNames.patientAppointmentBook,
     builder: (context, state) => BookAppointmentScreen(
       rescheduleOf: state.uri.queryParameters['rescheduleOf'],
+      // Wave 13: the public directory's "Book" hand-off (patient mode).
+      initialPractitionerId: state.uri.queryParameters['practitionerId'],
+      initialOrganizationId: state.uri.queryParameters['facilityId'],
+      initialPractitionerLabel: state.uri.queryParameters['practitionerName'],
+      initialFacilityLabel: state.uri.queryParameters['facilityName'],
     ),
   ),
   // /patient/appointments/:id — the role-resolved appointment detail (Plan
@@ -412,6 +423,92 @@ final _authRoutes = <RouteBase>[
   GoRoute(
     path: RouteNames.claimProbe,
     builder: (context, state) => const ClaimProbeScreen(),
+  ),
+  ..._wave13Routes,
+];
+
+/// Wave 13 Track 7 routes (WAVE13-CONTRACTS.md §4 parity). The patient ones sit
+/// under the patient-owned `/patient` prefix; `/practice/setup*` is reachable by
+/// a pending applicant (see [_redirect] case (c)).
+final _wave13Routes = <RouteBase>[
+  GoRoute(
+    path: RouteNames.welcome,
+    builder: (context, state) => const WelcomeEntryScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.welcomeStep,
+    builder: (context, state) {
+      final step = state.pathParameters['step'] ?? 'question';
+      return WelcomeScreen(
+        key: ValueKey(state.uri.toString()),
+        step: WelcomeScreen.steps.contains(step) ? step : 'question',
+        notice: state.uri.queryParameters['notice'],
+        then: state.uri.queryParameters['then'],
+      );
+    },
+  ),
+  GoRoute(
+    path: RouteNames.healthHistory,
+    builder: (context, state) => HealthHistoryScreen(
+      patientId: state.uri.queryParameters['for'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.healthHistorySection,
+    builder: (context, state) => IntakeSectionScreen(
+      sectionKey: state.pathParameters['section'] ?? '',
+      patientId: state.uri.queryParameters['for'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.findCare,
+    builder: (context, state) => const FindCareScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.findCareResults,
+    builder: (context, state) => CareResultsScreen(
+      specialtyCode: state.uri.queryParameters['specialty'],
+      kind: state.uri.queryParameters['kind'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.practitionerProfile,
+    builder: (context, state) =>
+        PractitionerProfileScreen(slug: state.pathParameters['slug'] ?? ''),
+  ),
+  GoRoute(
+    path: RouteNames.facilityProfile,
+    builder: (context, state) =>
+        FacilityProfileScreen(slug: state.pathParameters['slug'] ?? ''),
+  ),
+  GoRoute(
+    path: RouteNames.labSearch,
+    builder: (context, state) => const LabTestsScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.patientLabProfile,
+    builder: (context, state) => LabProfileScreen(
+      slug: state.pathParameters['slug'] ?? '',
+      serviceRequestId: state.uri.queryParameters['order'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.labBooking,
+    builder: (context, state) => LabBookingScreen(
+      labSlug: state.uri.queryParameters['lab'],
+      serviceRequestId: state.uri.queryParameters['order'],
+      offeringId: state.uri.queryParameters['offering'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.practiceOnboarding,
+    builder: (context, state) => PracticeOnboardingScreen(
+      practiceType: state.uri.queryParameters['type'],
+    ),
+  ),
+  GoRoute(
+    path: RouteNames.practiceOnboardingStatus,
+    builder: (context, state) => const PracticeOnboardingStatusScreen(),
   ),
 ];
 
@@ -1115,8 +1212,15 @@ String? _redirect(Ref ref, GoRouterState state) {
             return onAuthPath ? null : RouteNames.login;
           }
 
-          // (c) Pending staff: read-only holding screen (D-34).
+          // (c) Pending staff: read-only holding screen (D-34). A pending
+          // doctor or dentist may also send credentials for a solo practice
+          // (wave 13, T3/T7): the server refuses anyone who is not a pending
+          // practitioner, so these two screens open nothing else.
           if (user.status == 'pending') {
+            if (location == RouteNames.practiceOnboarding ||
+                location == RouteNames.practiceOnboardingStatus) {
+              return null;
+            }
             return location == RouteNames.pendingApproval
                 ? null
                 : RouteNames.pendingApproval;
@@ -1169,6 +1273,17 @@ String? _redirect(Ref ref, GoRouterState state) {
             }
           }
 
+          // (g) Wave 13 first run: a patient whose onboarding branch is not
+          // done lands on the welcome step instead of home (replaces the
+          // identity soft prompt). Only from home, so every other screen and
+          // "Not now" keep working; a failed read never redirects.
+          if (user.role == 'patient' && location == RouteNames.patientHome) {
+            return firstRunRedirect(
+              ref.read(onboardingStateProvider),
+              ref.read(welcomeLaterProvider),
+            );
+          }
+
           // Otherwise allow the navigation.
           return null;
         },
@@ -1211,6 +1326,10 @@ GoRouter appRouter(Ref ref) {
   // the refresh so the redirect re-runs with the fresh factor state — otherwise
   // a staff user could be stranded on /mfa-setup after the list loads.
   ref.listen(mfaFactorsProvider, (_, __) => refresh.value++);
+  // Wave 13: the first-run redirect (case (g)) re-runs once the onboarding
+  // state or the "Not now" choice lands.
+  ref.listen(onboardingStateProvider, (_, __) => refresh.value++);
+  ref.listen(welcomeLaterProvider, (_, __) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(

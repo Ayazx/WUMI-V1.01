@@ -7,6 +7,7 @@ import '../../../core/auth/supabase_provider.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../core/widgets/wumi_logo.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../practice_onboarding/presentation/practice_onboarding_screens.dart';
 import '../providers/auth_actions_provider.dart';
 import '../providers/perm_version_refresher_provider.dart';
 
@@ -100,6 +101,8 @@ class _AwaitingApprovalScreenState
                           ),
                     ),
                   ],
+                  // Wave 13: a pending solo doctor/dentist sends credentials from here.
+                  const SoloPracticeAwaitingCard(),
                   SizedBox(height: dimens.xl),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
