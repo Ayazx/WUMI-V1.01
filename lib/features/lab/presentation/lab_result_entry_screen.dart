@@ -179,6 +179,7 @@ class _LabResultEntryScreenState extends ConsumerState<LabResultEntryScreen> {
                 ),
               ),
             ),
+            if (draft.rows.isEmpty) Text(l10n.labResultUnmappedOrder),
             for (final row in draft.rows) _analyteCard(context, draft, row),
           ],
         ),
@@ -1047,6 +1048,7 @@ class _LabResultEntryScreenState extends ConsumerState<LabResultEntryScreen> {
       switch (kind) {
         LabResultErrorKind.reauthRequired => l10n.labResultReauthFailed,
         LabResultErrorKind.emptyReport => l10n.labResultPublishGateBlocked,
+        LabResultErrorKind.incompletePanel => l10n.labResultIncompletePanel,
         LabResultErrorKind.offline => l10n.labResultOfflineError,
         _ => l10n.labResultPublishError,
       };

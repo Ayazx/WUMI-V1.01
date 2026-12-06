@@ -1459,6 +1459,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labReportStatusFinal => 'Final';
 
   @override
+  String get labResultUnmappedOrder =>
+      'No measurements are configured for this order. Check the laboratory catalog.';
+
+  @override
+  String get labResultIncompletePanel =>
+      'Complete all required measurements in the configured units before releasing this report.';
+
+  @override
+  String get labPublishedAmended => 'Amended';
+
+  @override
+  String get labPublishedCorrected => 'Corrected';
+
+  @override
+  String get labPublishedAppended => 'Appended';
+
+  @override
+  String get labPublishedCollected => 'Collected';
+
+  @override
+  String get labPublishedIssued => 'Issued';
+
+  @override
+  String get labPublishedConclusion => 'Laboratory conclusion';
+
+  @override
+  String get labPublishedMissingPayload =>
+      'This report was released without a readable result or attachment. Contact the laboratory to verify it.';
+
+  @override
+  String get labPublishedAttachment => 'Report attachment';
+
+  @override
+  String get labPublishedValueUnavailable => 'Value unavailable';
+
+  @override
   String get labResultsResume => 'Resume';
 
   @override
@@ -4567,6 +4603,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prescribeSectionAllergyCheck => 'Allergy check';
+
+  @override
+  String prescribeMarketSource(String country, String authority) {
+    return '$country market · $authority';
+  }
+
+  @override
+  String prescribeMarketProductDetail(String registration, String version) {
+    return 'Registration $registration · Catalog $version';
+  }
+
+  @override
+  String get prescribeMarketUnavailable =>
+      'The verified market catalog is unavailable. The generic formulary remains separate.';
+
+  @override
+  String get prescribeMarketDispenseUnit => 'Dispense unit';
+
+  @override
+  String prescribeMarketReview(String route) {
+    return 'I reviewed this product, strength, formulation, and route of $route.';
+  }
+
+  @override
+  String prescribeMarketRoute(String route) {
+    return 'Registered route · $route';
+  }
+
+  @override
+  String get prescribeMarketSelectionExpired =>
+      'The catalog changed or the product is unavailable. Search again before prescribing.';
+
+  @override
+  String get prescribeMarketSafetyRefusal =>
+      'The safety or route check did not permit this prescription. Review the patient record and product before continuing.';
 
   @override
   String get prescribeSearchHint => 'Search medicines…';

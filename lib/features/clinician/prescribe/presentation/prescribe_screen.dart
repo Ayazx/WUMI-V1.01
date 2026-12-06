@@ -129,9 +129,12 @@ class _PrescribeForm extends ConsumerWidget {
     // NEVER let loading/error masquerade as "no allergies on file" (a fail-open that
     // would let a doctor prescribe past an unknown allergy). The DB does NOT enforce
     // the match; this screen is the SOLE enforcement point, so it fails CLOSED.
-    final summaryAsync = ref.watch(clinicianRecordProvider(patientId, correlationId));
+    final summaryAsync = ref.watch(
+      clinicianRecordProvider(patientId, correlationId),
+    );
     final bool allergiesLoaded = summaryAsync.hasValue;
-    final bool allergiesErrored = summaryAsync.hasError && !summaryAsync.hasValue;
+    final bool allergiesErrored =
+        summaryAsync.hasError && !summaryAsync.hasValue;
     final bool allergiesLoading = !allergiesLoaded && !allergiesErrored;
     final List<String> allergens = allergiesLoaded
         ? _allergenSubstances(summaryAsync.requireValue)
@@ -148,10 +151,12 @@ class _PrescribeForm extends ConsumerWidget {
     // ADVISORY — it renders findings + lets the doctor record an override, but it does
     // NOT touch the Prescribe CTA (the hard gate is at DISPENSE time, fail-closed).
     final rxcui = candidateRxcuiFor(state.draft.medication);
-    final PrescribeSafetyArgs? safetyArgs =
-        rxcui == null ? null : (patientId: patientId, rxcui: rxcui);
-    final safetyAsync =
-        safetyArgs == null ? null : ref.watch(prescribeSafetyProvider(safetyArgs));
+    final PrescribeSafetyArgs? safetyArgs = rxcui == null
+        ? null
+        : (patientId: patientId, rxcui: rxcui);
+    final safetyAsync = safetyArgs == null
+        ? null
+        : ref.watch(prescribeSafetyProvider(safetyArgs));
     final SafetyPanelState? safetyState = safetyAsync?.when(
       loading: () => const SafetyLoading(),
       error: (_, __) => const SafetyFailed(),
@@ -159,8 +164,10 @@ class _PrescribeForm extends ConsumerWidget {
     );
     // The recorded override persisted with the prescription (D6-46) — built from the
     // CURRENT gating findings + the recorded acks, exactly like the dispense side.
-    final (interactionAck, interactionOverride) =
-        _interactionPayload(safetyAsync?.value, state.interactionAcks);
+    final (interactionAck, interactionOverride) = _interactionPayload(
+      safetyAsync?.value,
+      state.interactionAcks,
+    );
 
     // Surface a write failure as a SnackBar (the draft is always kept).
     ref.listen(prescribeProvider(args), (prev, next) {
@@ -168,7 +175,8 @@ class _PrescribeForm extends ConsumerWidget {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-              SnackBar(content: Text(_errorMessage(l10n, next.actionError!))));
+            SnackBar(content: Text(_errorMessage(l10n, next.actionError!))),
+          );
       }
     });
 
@@ -188,7 +196,10 @@ class _PrescribeForm extends ConsumerWidget {
     } else if (allergiesLoading) {
       banner = _bannerPadding(dimens, const AllergyCheckingBanner());
     } else if (allergens.isNotEmpty) {
-      banner = _bannerPadding(dimens, AllergyPassiveBanner(allergens: allergens));
+      banner = _bannerPadding(
+        dimens,
+        AllergyPassiveBanner(allergens: allergens),
+      );
     } else {
       banner = null; // loaded + genuinely empty → no banner
     }
@@ -200,12 +211,15 @@ class _PrescribeForm extends ConsumerWidget {
       // while loading/errored) AND the dosage is complete AND either there is no
       // match or the recorded override is set AND the visibility target is valid. The
       // advisory RX-02 panel deliberately does NOT contribute to this gate (D6-09).
-      submitEnabled: allergiesLoaded &&
+      submitEnabled:
+          allergiesLoaded &&
           state.draft.hasRequiredDosage &&
+          state.marketDosageReady &&
           (!isMatched || state.draft.allergyOverride) &&
           state.visibilityValid,
-      submitLabel:
-          allergiesLoading ? l10n.prescribeCheckingAllergies : l10n.prescribeCta,
+      submitLabel: allergiesLoading
+          ? l10n.prescribeCheckingAllergies
+          : l10n.prescribeCta,
       submitIcon: Symbols.prescriptions,
       onSubmit: () => _onPrescribe(
         context,
@@ -222,6 +236,9 @@ class _PrescribeForm extends ConsumerWidget {
           title: l10n.prescribeSectionMedicine,
           children: [
             MedicinePicker(
+              encounterId: encounterId,
+              selectedMarket: state.marketProduct,
+              onSelectMarket: notifier.selectMarketMedication,
               selected: state.draft.medication,
               isMatched: isMatched,
               onSelect: notifier.selectMedication,
@@ -233,7 +250,26 @@ class _PrescribeForm extends ConsumerWidget {
         // 2 · Dosage (structured typed fields + instructions).
         ClinicalFormSection(
           title: l10n.prescribeSectionDosage,
-          children: [DosageForm(args: args)],
+          children: [
+            DosageForm(args: args),
+            if (state.marketProduct case final product?) ...[
+              TextFormField(
+                key: ValueKey(product.id),
+                initialValue: state.dispenseUnit,
+                onChanged: notifier.setDispenseUnit,
+                decoration: InputDecoration(
+                  labelText: l10n.prescribeMarketDispenseUnit,
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.prescribeMarketReview(product.route)),
+                value: state.marketProductReviewed,
+                onChanged: (value) =>
+                    notifier.setMarketProductReviewed(value ?? false),
+              ),
+            ],
+          ],
         ),
         // 3 · Safety checks (D6-09 advisory RX-02 — candidate-set) — shown only when
         //     the pick has an RxNorm code to check. The panel supplies its own body;
@@ -318,10 +354,13 @@ class _PrescribeForm extends ConsumerWidget {
 
   /// Pads a top banner to match the form's horizontal rhythm.
   Widget _bannerPadding(WumiDimens dimens, Widget child) => Padding(
-        padding: EdgeInsetsDirectional.only(
-            start: dimens.md, end: dimens.md, top: dimens.md),
-        child: child,
-      );
+    padding: EdgeInsetsDirectional.only(
+      start: dimens.md,
+      end: dimens.md,
+      top: dimens.md,
+    ),
+    child: child,
+  );
 
   Future<void> _onPrescribe(
     BuildContext context,
@@ -333,7 +372,9 @@ class _PrescribeForm extends ConsumerWidget {
     String? interactionOverride,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final ok = await ref.read(prescribeProvider(args).notifier).prescribe(
+    final ok = await ref
+        .read(prescribeProvider(args).notifier)
+        .prescribe(
           allergiesResolved: allergiesResolved,
           interactionAck: interactionAck.isEmpty ? null : interactionAck,
           interactionOverride: interactionOverride,
@@ -345,21 +386,27 @@ class _PrescribeForm extends ConsumerWidget {
     final draft = ref.read(prescribeProvider(args)).draft;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(l10n.prescribeCreatedToast),
-        duration: const Duration(seconds: 8),
-        action: SnackBarAction(
-          label: l10n.prescribePrintShare,
-          onPressed: () => _shareEprescription(context, ref, draft, matched),
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.prescribeCreatedToast),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: l10n.prescribePrintShare,
+            onPressed: () => _shareEprescription(context, ref, draft, matched),
+          ),
         ),
-      ));
+      );
   }
 
   /// Assembles the e-prescription PDF from the just-saved draft + the fetched patient
   /// identity + the signed-in prescriber, and opens the OS print/share sheet
   /// (corporate logo, D4-27). A pure client render of already-authorized data.
-  Future<void> _shareEprescription(BuildContext context, WidgetRef ref,
-      PrescriptionDraft draft, List<String> matched) async {
+  Future<void> _shareEprescription(
+    BuildContext context,
+    WidgetRef ref,
+    PrescriptionDraft draft,
+    List<String> matched,
+  ) async {
     final l10n = AppLocalizations.of(context)!;
     final med = draft.medication;
     if (med == null) return;
@@ -374,7 +421,8 @@ class _PrescribeForm extends ConsumerWidget {
       // keep a minimal header on any identity-read failure.
     }
     final prescriber = ref.read(supabaseClientProvider).auth.currentUser;
-    final metaName = (prescriber?.userMetadata?['full_name'] as String?)?.trim();
+    final metaName = (prescriber?.userMetadata?['full_name'] as String?)
+        ?.trim();
     final data = EprescriptionData(
       patientName: _nameFrom(identity),
       patientMeta: _metaFrom(identity),
@@ -433,7 +481,9 @@ class _PrescribeForm extends ConsumerWidget {
     final ids = id['identifiers'];
     if (ids is! List) return null;
     for (final item in ids) {
-      if (item is Map && item['type'] == 'cnic') return item['value'] as String?;
+      if (item is Map && item['type'] == 'cnic') {
+        return item['value'] as String?;
+      }
     }
     return null;
   }
@@ -451,6 +501,9 @@ class _PrescribeForm extends ConsumerWidget {
         PrescribeErrorKind.locked => l10n.prescribeErrorLocked,
         PrescribeErrorKind.notFound => l10n.prescribeErrorNotFound,
         PrescribeErrorKind.permissionDenied => l10n.prescribeErrorPermission,
+        PrescribeErrorKind.productUnavailable =>
+          l10n.prescribeMarketSelectionExpired,
+        PrescribeErrorKind.catalogSafety => l10n.prescribeMarketSafetyRefusal,
         PrescribeErrorKind.generic => l10n.prescribeErrorGeneric,
       };
 }
@@ -522,10 +575,9 @@ class _VisibilitySelector extends StatelessWidget {
       children: [
         Text(
           l10n.prescribeVisibilityHelper,
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(color: colors.textSecondary),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
         ),
         SizedBox(height: dimens.sm),
         Wrap(
@@ -544,18 +596,16 @@ class _VisibilitySelector extends StatelessWidget {
           if (available == null)
             Text(
               l10n.prescribeVisibilityLoading,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colors.textSecondary),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             )
           else if (available!.isEmpty)
             Text(
               l10n.prescribeVisibilityEmpty,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colors.textSecondary),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             )
           else
             Wrap(
@@ -582,10 +632,9 @@ class _VisibilitySelector extends StatelessWidget {
                 Expanded(
                   child: Text(
                     l10n.prescribeVisibilityPickPrompt,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: colors.labCritical),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.labCritical),
                   ),
                 ),
               ],

@@ -21,6 +21,7 @@ enum LabResultErrorKind {
   notAuthorized,
   reauthRequired,
   emptyReport,
+  incompletePanel,
   tooLarge,
   badExtension,
   integrity,
@@ -103,9 +104,8 @@ class LabResultRepository {
   ///      catalog`) + the coded-answer options from `analyte_value_sets` (C15).
   ///
   /// The reference tables are non-PHI, SELECT-granted to any active user (…0081), so
-  /// they read directly (mirroring `encounter_repository.loadReferenceRanges`). A
-  /// panel with no seeded components falls back to a single row for the ordered test
-  /// itself, so the grid is never empty.
+  /// they read directly (mirroring `encounter_repository.loadReferenceRanges`).
+  /// Orders without a component map start without a structured analyte.
   Future<LabResultDraft> loadDraft(String orderId) async {
     try {
       // (1) Audited header read (accepted-branch only, …0078). A pre-claim / non-
@@ -126,10 +126,14 @@ class LabResultRepository {
       // (2b) W-7 / D5-13 — re-hydrate the persisted specimen (collected date / type / decrypted
       //      note) so a reopened draft doesn't show "Not collected" after a restart. Best-effort:
       //      a specimen-read failure returns an empty specimen and never blanks the grid.
-      final specimen = await _loadSpecimen(orderId);
-
-      // (3) Seed rows from panel_components (+ displays + range prefill + coded sets).
-      final rows = await _seedRows(header);
+      final (specimen, rows, report) = await (
+        _loadSpecimen(orderId),
+        _seedRows(header),
+        _loadReportContent(reportId: reportId, serviceRequestId: orderId),
+      ).wait;
+      if (!const {'registered', 'partial', 'preliminary'}.contains(report.status)) {
+        throw const LabResultException(LabResultErrorKind.integrity);
+      }
 
       return LabResultDraft(
         orderId: orderId,
@@ -145,6 +149,11 @@ class LabResultRepository {
         reason: header.reasonOrNull,
         rows: rows,
         specimen: specimen,
+        attachments: report.attachments.map((file) => LabAttachment(
+          id: file.id,
+          fileName: file.title ?? '',
+          mime: file.mime,
+        )).toList(growable: false),
       );
     } on PostgrestException catch (e) {
       throw LabResultException(_kindFor(e.message));
@@ -157,8 +166,8 @@ class LabResultRepository {
   /// Seeds the analyte grid from the ordered panel's `panel_components` (auto-expand,
   /// D5-06), resolving each component's display (`codes`), prefilled range
   /// (`analyte_reference_catalog`, sex-aware), and coded-answer options
-  /// (`analyte_value_sets`, C15). Falls back to the single ordered test when the
-  /// panel has no seeded component map (never an empty grid).
+  /// (`analyte_value_sets`, C15). A single-test order needs an explicit self-map.
+  /// An unknown order must never be assumed to be its own analyte.
   Future<List<AnalyteRow>> _seedRows(LabOrderDetail header) async {
     final panelSystem = header.codeSystem;
     final panelCode = header.codeCode;
@@ -166,22 +175,13 @@ class LabResultRepository {
 
     final componentRows = (await _supabase
             .from('panel_components')
-            .select('component_system, component_code, default_unit, display_order')
+            .select('component_system, component_code, default_unit, display_order, required_for_structured_release')
             .eq('panel_system', panelSystem)
             .eq('panel_code', panelCode)
             .order('display_order') as List<dynamic>)
         .cast<Map<String, dynamic>>();
 
-    // Fallback: an unknown panel still shows one row for the ordered test itself.
-    if (componentRows.isEmpty) {
-      return [
-        AnalyteRow.seed(
-          system: panelSystem,
-          code: panelCode,
-          display: header.testLabel,
-        ),
-      ];
-    }
+    if (componentRows.isEmpty) return const [];
 
     final codes = componentRows
         .map((r) => r['component_code'] as String?)
@@ -189,7 +189,12 @@ class LabResultRepository {
         .toList(growable: false);
 
     final displays = await _loadCodeDisplays(codes);
-    final ranges = await _loadRangePrefill(codes, header.patientSex);
+    final usesRequiredCatalog = componentRows.any(
+      (row) => row['required_for_structured_release'] == true,
+    );
+    final ranges = usesRequiredCatalog
+        ? <String, _RangeBand>{}
+        : await _loadRangePrefill(codes, header.patientSex);
     final valueSets = await _loadValueSets(codes);
 
     return componentRows.map((r) {
@@ -202,9 +207,9 @@ class LabResultRepository {
         code: code,
         display: displays['$system|$code'] ?? (code.isEmpty ? header.testLabel : code),
         defaultUnit: defaultUnit,
-        rangeLow: band?.low,
-        rangeHigh: band?.high,
-        rangeUnit: band?.unit ?? defaultUnit,
+        rangeLow: band?.unit == defaultUnit ? band?.low : null,
+        rangeHigh: band?.unit == defaultUnit ? band?.high : null,
+        rangeUnit: defaultUnit,
         codedOptions: valueSets[code] ?? const [],
       );
     }).toList(growable: false);
@@ -251,7 +256,7 @@ class LabResultRepository {
     }
     final out = <String, _RangeBand>{};
     byCode.forEach((code, candidates) {
-      // Prefer an exact sex match, else a 'both' band, else the first row.
+      // Only use a matching or population-neutral prefill.
       Map<String, dynamic>? pick;
       for (final c in candidates) {
         if ((c['sex'] as String?) == sex) {
@@ -259,10 +264,15 @@ class LabResultRepository {
           break;
         }
       }
-      pick ??= candidates.firstWhere(
-        (c) => (c['sex'] as String?) == 'both',
-        orElse: () => candidates.first,
-      );
+      if (pick == null) {
+        for (final candidate in candidates) {
+          if (candidate['sex'] == 'both') {
+            pick = candidate;
+            break;
+          }
+        }
+      }
+      if (pick == null) return;
       out[code] = _RangeBand(
         low: (pick['normal_low'] as num?),
         high: (pick['normal_high'] as num?),
@@ -529,6 +539,45 @@ class LabResultRepository {
     }
   }
 
+  /// Opens the exact released report referenced by the laboratory worklist.
+  /// The backend independently authorizes the holding facility and filters PHI.
+  Future<LabPublishedReport> loadPublishedReport({
+    required String reportId,
+    required String serviceRequestId,
+  }) async {
+    final report = await _loadReportContent(
+      reportId: reportId,
+      serviceRequestId: serviceRequestId,
+    );
+    if (!const {'final', 'amended', 'corrected', 'appended'}.contains(report.status)) {
+      throw const LabResultException(LabResultErrorKind.integrity);
+    }
+    return report;
+  }
+
+  Future<LabPublishedReport> _loadReportContent({
+    required String reportId,
+    required String serviceRequestId,
+  }) async {
+    try {
+      final data = await _supabase.rpc(
+        'api_get_lab_report_content',
+        params: {'p_diagnostic_report_id': reportId},
+      );
+      if (data is! Map<String, dynamic> ||
+          data['id'] != reportId ||
+          data['service_request_id'] != serviceRequestId) {
+        throw const LabResultException(LabResultErrorKind.integrity);
+      }
+      return LabPublishedReport.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw LabResultException(_kindFor(e.message));
+    } catch (e) {
+      if (looksOffline(e)) throw const LabResultException(LabResultErrorKind.offline);
+      rethrow;
+    }
+  }
+
   /// Mints a short-TTL signed URL to preview an attached report file: the
   /// order-scoped read-back RPC (`api_lab_get_attachment_signed_url`, …0083 — audited)
   /// returns the ownership-verified path, then the client mints the URL (re-gated by
@@ -600,6 +649,9 @@ class LabResultRepository {
       return LabResultErrorKind.reauthRequired;
     }
     if (message.contains('empty_report')) return LabResultErrorKind.emptyReport;
+    if (message.contains('incomplete_lab_panel')) {
+      return LabResultErrorKind.incompletePanel;
+    }
     if (message.contains('file_too_large')) return LabResultErrorKind.tooLarge;
     if (message.contains('bad_extension')) return LabResultErrorKind.badExtension;
     if (message.contains('path_patient_mismatch') ||
@@ -708,4 +760,55 @@ class DraftObservation {
         note: json['note'] as String?,
         status: json['status'] as String?,
       );
+}
+
+
+class LabPublishedReport {
+  const LabPublishedReport({
+    required this.status,
+    required this.observations,
+    required this.attachments,
+    this.specimenType,
+    this.collectedAt,
+    this.issuedAt,
+    this.conclusion,
+  });
+
+  final String status;
+  final List<DraftObservation> observations;
+  final List<LabPublishedAttachment> attachments;
+  final String? specimenType;
+  final DateTime? collectedAt;
+  final DateTime? issuedAt;
+  final String? conclusion;
+
+  factory LabPublishedReport.fromJson(Map<String, dynamic> json) {
+    return LabPublishedReport(
+      status: json['status'] as String,
+      observations: (json['observations'] as List)
+          .map((row) => DraftObservation.fromJson((row as Map).cast<String, dynamic>()))
+          .toList(growable: false),
+      attachments: (json['attachments'] as List)
+          .map((row) {
+            final file = row as Map;
+            return LabPublishedAttachment(
+              id: file['id'] as String,
+              title: file['title'] as String?,
+              mime: file['mime'] as String?,
+            );
+          }).toList(growable: false),
+      specimenType: json['specimen_type'] as String?,
+      collectedAt: DateTime.tryParse(json['collected_at'] as String? ?? ''),
+      issuedAt: DateTime.tryParse(json['issued_at'] as String? ?? ''),
+      conclusion: json['conclusion'] as String?,
+    );
+  }
+}
+
+class LabPublishedAttachment {
+  const LabPublishedAttachment({required this.id, this.title, this.mime});
+
+  final String id;
+  final String? title;
+  final String? mime;
 }

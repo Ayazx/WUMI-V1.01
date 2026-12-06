@@ -8,9 +8,11 @@ import 'package:wumi_health/core/theme/app_theme.dart';
 import 'package:wumi_health/features/clinician/encounter/data/encounter_draft_store.dart';
 import 'package:wumi_health/features/clinician/encounter/data/encounter_repository.dart';
 import 'package:wumi_health/features/clinician/encounter/domain/encounter_draft.dart';
+import 'package:wumi_health/features/clinician/encounter/domain/consultation_document.dart';
 import 'package:wumi_health/features/clinician/encounter/presentation/encounter_screen.dart';
 import 'package:wumi_health/features/clinician/encounter/providers/encounter_provider.dart';
 import 'package:wumi_health/l10n/app_localizations.dart';
+import 'package:wumi_health/features/clinician/prescribe/providers/prescribe_provider.dart';
 
 // ════════════════════════════════════════════════════════════════════════════
 // Phase-4 Plan 04-04 (ENC-02) — finalize() idempotency regression.
@@ -48,7 +50,10 @@ void main() {
   late _MockEncounterDraftStore store;
 
   setUpAll(() {
-    registerFallbackValue(const EncounterDraft(patientId: 'x', organizationId: 'y'));
+    registerFallbackValue(
+      const EncounterDraft(patientId: 'x', organizationId: 'y'),
+    );
+    registerFallbackValue(const ConsultationDocument());
   });
 
   setUp(() {
@@ -63,46 +68,53 @@ void main() {
   });
 
   ProviderContainer makeContainer() {
-    final c = ProviderContainer(overrides: [
-      encounterRepositoryProvider.overrideWithValue(repo),
-      encounterDraftStoreProvider.overrideWithValue(store),
-    ]);
+    final c = ProviderContainer(
+      overrides: [
+        encounterRepositoryProvider.overrideWithValue(repo),
+        encounterDraftStoreProvider.overrideWithValue(store),
+      ],
+    );
     addTearDown(c.dispose);
     return c;
   }
 
   void stubSaveReturns(String id) {
-    when(() => repo.saveEncounter(
-          patientId: any(named: 'patientId'),
-          organizationId: any(named: 'organizationId'),
-          classCode: any(named: 'classCode'),
-          reason: any(named: 'reason'),
-          note: any(named: 'note'),
-          assessment: any(named: 'assessment'),
-          encounterId: any(named: 'encounterId'),
-        )).thenAnswer((_) async => id);
+    when(
+      () => repo.saveEncounter(
+        patientId: any(named: 'patientId'),
+        organizationId: any(named: 'organizationId'),
+        classCode: any(named: 'classCode'),
+        reason: any(named: 'reason'),
+        note: any(named: 'note'),
+        assessment: any(named: 'assessment'),
+        encounterId: any(named: 'encounterId'),
+      ),
+    ).thenAnswer((_) async => id);
   }
 
-  test(
-      'a mid-commit child-RPC failure on the null-id path writes the created id back '
+  test('a mid-commit child-RPC failure on the null-id path writes the created id back '
       'into the draft, so a retry REUSES it (no second encounter created)', () async {
     final c = makeContainer();
     final notifier = c.read(encounterProvider(args).notifier);
 
     // A diagnosis so the child addDiagnosis RPC actually runs during finalize.
-    notifier.addDiagnosis(const EncounterDiagnosis(display: 'Influenza', note: 'flu'));
+    notifier.addDiagnosis(
+      const EncounterDiagnosis(display: 'Influenza', note: 'flu'),
+    );
 
     // First finalize: saveEncounter creates the encounter (returns the id), then the
     // FIRST child RPC (addDiagnosis) throws mid-commit.
     stubSaveReturns('enc-created-1');
-    when(() => repo.addDiagnosis(
-          encounterId: any(named: 'encounterId'),
-          system: any(named: 'system'),
-          code: any(named: 'code'),
-          display: any(named: 'display'),
-          rank: any(named: 'rank'),
-          note: any(named: 'note'),
-        )).thenThrow(const EncounterException(EncounterErrorKind.offline));
+    when(
+      () => repo.addDiagnosis(
+        encounterId: any(named: 'encounterId'),
+        system: any(named: 'system'),
+        code: any(named: 'code'),
+        display: any(named: 'display'),
+        rank: any(named: 'rank'),
+        note: any(named: 'note'),
+      ),
+    ).thenThrow(const EncounterException(EncounterErrorKind.offline));
 
     final ok1 = await notifier.finalize();
     expect(ok1, isFalse, reason: 'finalize fails when a child RPC throws');
@@ -111,51 +123,122 @@ void main() {
     expect(
       c.read(encounterProvider(args)).draft.encounterId,
       'enc-created-1',
-      reason: 'the created encounter id must be written back into the draft on failure',
+      reason:
+          'the created encounter id must be written back into the draft on failure',
     );
     // The draft is kept (error surfaced, not discarded).
-    expect(c.read(encounterProvider(args)).actionError, EncounterErrorKind.offline);
+    expect(
+      c.read(encounterProvider(args)).actionError,
+      EncounterErrorKind.offline,
+    );
 
     // Retry: the child RPCs now succeed.
-    when(() => repo.addDiagnosis(
-          encounterId: any(named: 'encounterId'),
-          system: any(named: 'system'),
-          code: any(named: 'code'),
-          display: any(named: 'display'),
-          rank: any(named: 'rank'),
-          note: any(named: 'note'),
-        )).thenAnswer((_) async {});
-    when(() => repo.recordObservation(
-          encounterId: any(named: 'encounterId'),
-          codeSystem: any(named: 'codeSystem'),
-          codeCode: any(named: 'codeCode'),
-          codeDisplay: any(named: 'codeDisplay'),
-          value: any(named: 'value'),
-          unit: any(named: 'unit'),
-        )).thenAnswer((_) async {});
-    when(() => repo.finalizeEncounter(encounterId: any(named: 'encounterId')))
-        .thenAnswer((_) async {});
+    when(
+      () => repo.addDiagnosis(
+        encounterId: any(named: 'encounterId'),
+        system: any(named: 'system'),
+        code: any(named: 'code'),
+        display: any(named: 'display'),
+        rank: any(named: 'rank'),
+        note: any(named: 'note'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => repo.recordObservation(
+        encounterId: any(named: 'encounterId'),
+        codeSystem: any(named: 'codeSystem'),
+        codeCode: any(named: 'codeCode'),
+        codeDisplay: any(named: 'codeDisplay'),
+        value: any(named: 'value'),
+        unit: any(named: 'unit'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => repo.finalizeEncounter(encounterId: any(named: 'encounterId')),
+    ).thenAnswer((_) async {});
 
     final ok2 = await notifier.finalize();
     expect(ok2, isTrue, reason: 'the retry finalizes successfully');
 
     // saveEncounter was called twice; the SECOND call carried the created id — an
     // UPDATE of THIS encounter, never a second NULL-id create.
-    final captured = verify(() => repo.saveEncounter(
-          patientId: any(named: 'patientId'),
-          organizationId: any(named: 'organizationId'),
-          classCode: any(named: 'classCode'),
-          reason: any(named: 'reason'),
-          note: any(named: 'note'),
-          assessment: any(named: 'assessment'),
-          encounterId: captureAny(named: 'encounterId'),
-        )).captured;
-    expect(captured.length, 2, reason: 'saveEncounter is called on each finalize');
-    expect(captured.first, isNull, reason: 'the first call created the encounter (null id)');
-    expect(captured.last, 'enc-created-1',
-        reason: 'the retry UPDATEs the SAME encounter (reuses the created id) — '
-            'never a second create that would orphan the first');
+    final captured = verify(
+      () => repo.saveEncounter(
+        patientId: any(named: 'patientId'),
+        organizationId: any(named: 'organizationId'),
+        classCode: any(named: 'classCode'),
+        reason: any(named: 'reason'),
+        note: any(named: 'note'),
+        assessment: any(named: 'assessment'),
+        encounterId: captureAny(named: 'encounterId'),
+      ),
+    ).captured;
+    expect(
+      captured.length,
+      2,
+      reason: 'saveEncounter is called on each finalize',
+    );
+    expect(
+      captured.first,
+      isNull,
+      reason: 'the first call created the encounter (null id)',
+    );
+    expect(
+      captured.last,
+      'enc-created-1',
+      reason:
+          'the retry UPDATEs the SAME encounter (reuses the created id) — '
+          'never a second create that would orphan the first',
+    );
   });
+
+  test(
+    'structured sign retry makes the same atomic request with retained draft',
+    () async {
+      final container = makeContainer();
+      final notifier = container.read(encounterProvider(args).notifier);
+      final note = const ConsultationDocument().withField(
+        'examScope',
+        'Examination scope',
+        'Not examined',
+      );
+      notifier.setReason('Synthetic visit');
+      notifier.setConsultation(note);
+      when(
+        () => repo.commitConsultation(
+          draft: any(named: 'draft'),
+          document: any(named: 'document'),
+          requestKey: any(named: 'requestKey'),
+          partOfEncounterId: any(named: 'partOfEncounterId'),
+          episodeOfCareId: any(named: 'episodeOfCareId'),
+        ),
+      ).thenThrow(const EncounterException(EncounterErrorKind.offline));
+      expect(await notifier.finalize(), isFalse);
+      final pending = container.read(encounterProvider(args)).draft;
+      expect(pending.submissionKey, matches(r'^[0-9a-f]{32}$'));
+      expect(pending.consultation?.valueOf('examScope'), 'Not examined');
+      verify(() => store.save(pending)).called(1);
+
+      when(
+        () => repo.commitConsultation(
+          draft: any(named: 'draft'),
+          document: note,
+          requestKey: pending.submissionKey!,
+          partOfEncounterId: any(named: 'partOfEncounterId'),
+          episodeOfCareId: any(named: 'episodeOfCareId'),
+        ),
+      ).thenAnswer((_) async => 'signed-id');
+      expect(await notifier.finalize(), isTrue);
+      expect(
+        container.read(encounterProvider(args)).draft.encounterId,
+        'signed-id',
+      );
+      expect(container.read(encounterProvider(args)).draft.isReadOnly, isTrue);
+      verifyNever(
+        () => repo.finalizeEncounter(encounterId: any(named: 'encounterId')),
+      );
+    },
+  );
 
   testWidgets(
     'F5 — Discard draft with NOTHING to pop GOES to the point-of-care record '
@@ -163,6 +246,20 @@ void main() {
     (tester) async {
       const encounterId = 'enc-9';
       const patientId = 'pat-1';
+
+      when(
+        () => repo.readConsultation(
+          encounterId: encounterId,
+          organizationId: 'org-1',
+        ),
+      ).thenAnswer(
+        (_) async => const ConsultationSnapshot(
+          patientId: patientId,
+          updatedAt: '2026-12-06T12:00:00Z',
+          classCode: 'AMB',
+          status: 'in-progress',
+        ),
+      );
 
       // The DEBUG-JUMP stack: `/clinician/encounter/:id` is a TOP-LEVEL route the
       // debug menu enters with `context.go`, so exactly ONE page is on the stack
@@ -177,9 +274,8 @@ void main() {
         routes: [
           GoRoute(
             path: RouteNames.clinicianPatientRecord,
-            builder: (_, state) => Scaffold(
-              body: Text('RECORD ${state.pathParameters['id']}'),
-            ),
+            builder: (_, state) =>
+                Scaffold(body: Text('RECORD ${state.pathParameters['id']}')),
           ),
           GoRoute(
             path: RouteNames.clinicianEncounter,
@@ -196,18 +292,21 @@ void main() {
         ],
       );
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          encounterRepositoryProvider.overrideWithValue(repo),
-          encounterDraftStoreProvider.overrideWithValue(store),
-        ],
-        child: MaterialApp.router(
-          theme: AppTheme.light,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: const [Locale('en'), Locale('ur')],
-          routerConfig: router,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            encounterRepositoryProvider.overrideWithValue(repo),
+            encounterDraftStoreProvider.overrideWithValue(store),
+            canPrescribeProvider.overrideWith((ref) async => false),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: const [Locale('en'), Locale('ur')],
+            routerConfig: router,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byType(PopupMenuButton<String>));

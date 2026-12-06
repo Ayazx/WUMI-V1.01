@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,9 +11,15 @@ import '../../../../core/theme/app_theme_extension.dart';
 import '../../../../core/widgets/clinical_form_scaffold.dart';
 import '../../../../core/widgets/status_pill.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../timeline/domain/timeline_entry.dart';
+import '../../prescribe/providers/prescribe_provider.dart';
+import '../../record/presentation/widgets/clinician_summary_header.dart';
+import '../../record/providers/clinician_record_provider.dart';
 import '../data/encounter_repository.dart';
+import '../domain/consultation_document.dart';
 import '../domain/encounter_draft.dart';
 import '../providers/encounter_provider.dart';
+import 'widgets/consultation_fields.dart';
 import 'widgets/diagnosis_picker.dart';
 import 'widgets/vitals_entry.dart';
 
@@ -57,22 +65,24 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
   );
 
   late final TextEditingController _reasonCtrl;
-  late final TextEditingController _noteCtrl;
   late final TextEditingController _assessmentCtrl;
+  late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
     super.initState();
     final draft = ref.read(encounterProvider(_args)).draft;
     _reasonCtrl = TextEditingController(text: draft.reason ?? '');
-    _noteCtrl = TextEditingController(text: draft.note ?? '');
     _assessmentCtrl = TextEditingController(text: draft.assessment ?? '');
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () => unawaited(_notifier.flushLocalDraft()),
+    );
   }
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _reasonCtrl.dispose();
-    _noteCtrl.dispose();
     _assessmentCtrl.dispose();
     super.dispose();
   }
@@ -85,10 +95,18 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(encounterProvider(_args));
     final draft = state.draft;
-    final editable = !draft.isReadOnly;
+    final editable =
+        !draft.isReadOnly &&
+        !state.loading &&
+        !state.loadFailed &&
+        !state.submitting &&
+        state.restorable == null;
 
     // Surface a write failure as a SnackBar (the draft is always kept).
     ref.listen(encounterProvider(_args), (prev, next) {
+      if (prev?.loading == true && !next.loading && !next.loadFailed) {
+        _setControllers(next.draft);
+      }
       if (next.actionError != null && next.actionError != prev?.actionError) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -97,7 +115,7 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
               content: Text(_errorMessage(l10n, next.actionError!)),
               action: next.actionError == EncounterErrorKind.conflict
                   ? SnackBarAction(
-                      label: 'Reload',
+                      label: 'Review current note',
                       onPressed: () => _notifier.reloadVersion(),
                     )
                   : null,
@@ -137,6 +155,8 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
       body: SafeArea(
         child: ClinicalFormScaffold(
           submitting: state.submitting,
+          submitEnabled:
+              !state.loading && !state.loadFailed && state.restorable == null,
           submitLabel: editable
               ? l10n.encounterFinalizeCta
               : l10n.encounterAddendumCta,
@@ -148,85 +168,161 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
               ? null
               : _RestoreBanner(
                   draft: state.restorable!,
-                  onResume: () => _resume(state.restorable!),
+                  onResume: _notifier.canResumeRestore
+                      ? () => _resume(state.restorable!)
+                      : null,
+                  onReview: !state.loading && !state.loadFailed
+                      ? () => _reviewRetainedDraft(state.restorable!)
+                      : null,
                   onDiscard: () => _notifier.discardRestore(),
                 ),
           header: _EncounterHeader(
             patientName: draft.patientName,
             lifecycle: draft.lifecycle,
-            saved: draft.lastSavedAt != null,
+            saved:
+                draft.lastSavedAt != null &&
+                !state.savingLocal &&
+                !state.localSaveFailed,
+            localSaveFailed: state.localSaveFailed,
           ),
           sections: [
-            // 1 · Visit type
-            ClinicalFormSection(
-              title: l10n.encounterSectionVisitType,
-              children: [
-                _ClassChips(
-                  selected: draft.classCode,
-                  enabled: editable,
-                  onSelect: _notifier.setClass,
+            if (state.loading)
+              const ClinicalFormSection(
+                title: 'Loading consultation',
+                children: [LinearProgressIndicator()],
+              )
+            else if (state.loadFailed)
+              ClinicalFormSection(
+                title: 'Consultation unavailable',
+                children: [
+                  const Text(
+                    'The current encounter could not be verified. Your local draft is retained.',
+                  ),
+                  TextButton(
+                    onPressed: _notifier.reloadVersion,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              )
+            else ...[
+              ClinicalFormSection(
+                title: 'Patient context',
+                children: [_ChartContext(patientId: widget.patientId)],
+              ),
+              // 1 · Visit type
+              ClinicalFormSection(
+                title: l10n.encounterSectionVisitType,
+                children: [
+                  _ClassChips(
+                    selected: draft.classCode,
+                    enabled: editable,
+                    onSelect: _notifier.setClass,
+                  ),
+                ],
+              ),
+              // 2 · Note + Assessment (encrypted 🔒)
+              ClinicalFormSection(
+                title: l10n.encounterSectionNote,
+                leadingIcon: Symbols.lock,
+                children: [
+                  _Field(
+                    controller: _reasonCtrl,
+                    label: l10n.encounterReasonLabel,
+                    enabled: editable,
+                    validator: editable
+                        ? ClinicalFormScaffold.requiredValidator(
+                            l10n.encounterReasonRequired,
+                          )
+                        : null,
+                    onChanged: (v) => _notifier.setReason(v),
+                  ),
+                  if (draft.note?.trim().isNotEmpty == true)
+                    ListTile(
+                      title: const Text('Prior narrative note'),
+                      subtitle: Text(draft.note!),
+                    ),
+                  ConsultationFields(
+                    document:
+                        draft.consultation ??
+                        ConsultationDocument(
+                          template:
+                              draft.classCode == EncounterClassCodes.telehealth
+                              ? ConsultationTemplate.telehealth
+                              : ConsultationTemplate.acute,
+                        ),
+                    editable: editable,
+                    onChanged: _notifier.setConsultation,
+                  ),
+                  SizedBox(height: context.wumiDimens.sm),
+                  _Field(
+                    controller: _assessmentCtrl,
+                    label: l10n.encounterAssessmentLabel,
+                    enabled: editable,
+                    maxLines: 3,
+                    onChanged: (v) => _notifier.setAssessment(v),
+                  ),
+                ],
+              ),
+              if (editable && draft.encounterId != null)
+                ClinicalFormSection(
+                  title: 'Orders and prescriptions',
+                  children: [
+                    Wrap(
+                      spacing: context.wumiDimens.sm,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => context.push(
+                            RouteNames.clinicianOrderTestPath(
+                              draft.encounterId!,
+                              partOfEncounterId: widget.partOfEncounterId,
+                            ),
+                          ),
+                          icon: const Icon(Symbols.labs),
+                          label: Text(l10n.recordOrderTestCta),
+                        ),
+                        if (ref.watch(canPrescribeProvider).value ?? false)
+                          OutlinedButton.icon(
+                            onPressed: () => context.push(
+                              RouteNames.clinicianPrescribePath(
+                                encounterId: draft.encounterId!,
+                                patientId: draft.patientId,
+                                partOfEncounterId: widget.partOfEncounterId,
+                                episodeOfCareId: widget.episodeOfCareId,
+                              ),
+                            ),
+                            icon: const Icon(Symbols.prescriptions),
+                            label: Text(l10n.recordPrescribeCta),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            // 2 · Note + Assessment (encrypted 🔒)
-            ClinicalFormSection(
-              title: l10n.encounterSectionNote,
-              leadingIcon: Symbols.lock,
-              children: [
-                _Field(
-                  controller: _reasonCtrl,
-                  label: l10n.encounterReasonLabel,
-                  enabled: editable,
-                  validator: editable
-                      ? ClinicalFormScaffold.requiredValidator(
-                          l10n.encounterReasonRequired,
-                        )
-                      : null,
-                  onChanged: (v) => _notifier.setReason(v),
-                ),
-                SizedBox(height: context.wumiDimens.sm),
-                _Field(
-                  controller: _noteCtrl,
-                  label: l10n.encounterNoteLabel,
-                  enabled: editable,
-                  maxLines: 3,
-                  onChanged: (v) => _notifier.setNote(v),
-                ),
-                SizedBox(height: context.wumiDimens.sm),
-                _Field(
-                  controller: _assessmentCtrl,
-                  label: l10n.encounterAssessmentLabel,
-                  enabled: editable,
-                  maxLines: 3,
-                  onChanged: (v) => _notifier.setAssessment(v),
-                ),
-              ],
-            ),
-            // 3 · Diagnoses
-            ClinicalFormSection(
-              title: l10n.encounterSectionDiagnoses,
-              children: [
-                DiagnosisPicker(
-                  diagnoses: draft.diagnoses,
-                  enabled: editable,
-                  onAdd: _notifier.addDiagnosis,
-                  onRemove: _notifier.removeDiagnosis,
-                ),
-              ],
-            ),
-            // 4 · Vitals
-            ClinicalFormSection(
-              title: l10n.encounterSectionVitals,
-              children: [
-                VitalsEntry(
-                  vitals: draft.vitals,
-                  enabled: editable,
-                  onChanged: _notifier.setVitalValue,
-                  onRemove: _notifier.removeVital,
-                  onAdd: _notifier.addVital,
-                ),
-              ],
-            ),
+              // 3 · Diagnoses
+              ClinicalFormSection(
+                title: l10n.encounterSectionDiagnoses,
+                children: [
+                  DiagnosisPicker(
+                    diagnoses: draft.diagnoses,
+                    enabled: editable,
+                    onAdd: _notifier.addDiagnosis,
+                    onRemove: _notifier.removeDiagnosis,
+                  ),
+                ],
+              ),
+              // 4 · Vitals
+              ClinicalFormSection(
+                title: l10n.encounterSectionVitals,
+                children: [
+                  VitalsEntry(
+                    vitals: draft.vitals,
+                    enabled: editable,
+                    onChanged: _notifier.setVitalValue,
+                    onRemove: _notifier.removeVital,
+                    onAdd: _notifier.addVital,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -234,23 +330,29 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
   }
 
   void _resume(EncounterDraft r) {
-    _reasonCtrl.text = r.reason ?? '';
-    _noteCtrl.text = r.note ?? '';
-    _assessmentCtrl.text = r.assessment ?? '';
+    if (!_notifier.canResumeRestore) return;
+    _setControllers(r);
     _notifier.resumeRestore();
   }
 
-  String _errorMessage(AppLocalizations l10n, EncounterErrorKind kind) =>
-      switch (kind) {
-        EncounterErrorKind.offline => l10n.encounterErrorOffline,
-        EncounterErrorKind.locked => l10n.encounterErrorLocked,
-        EncounterErrorKind.notEditable => l10n.encounterErrorNotEditable,
-        EncounterErrorKind.notFound => l10n.encounterErrorNotFound,
-        EncounterErrorKind.permissionDenied => l10n.encounterErrorPermission,
-        EncounterErrorKind.conflict =>
-          'This encounter was modified elsewhere. Reload to get the latest version.',
-        EncounterErrorKind.generic => l10n.encounterErrorGeneric,
-      };
+  void _setControllers(EncounterDraft r) {
+    _reasonCtrl.text = r.reason ?? '';
+    _assessmentCtrl.text = r.assessment ?? '';
+  }
+
+  String _errorMessage(
+    AppLocalizations l10n,
+    EncounterErrorKind kind,
+  ) => switch (kind) {
+    EncounterErrorKind.offline => l10n.encounterErrorOffline,
+    EncounterErrorKind.locked => l10n.encounterErrorLocked,
+    EncounterErrorKind.notEditable => l10n.encounterErrorNotEditable,
+    EncounterErrorKind.notFound => l10n.encounterErrorNotFound,
+    EncounterErrorKind.permissionDenied => l10n.encounterErrorPermission,
+    EncounterErrorKind.conflict =>
+      'This encounter was modified elsewhere. Review the current note before continuing.',
+    EncounterErrorKind.generic => l10n.encounterErrorGeneric,
+  };
 
   Future<void> _confirmFinalize(AppLocalizations l10n) async {
     final ok = await showDialog<bool>(
@@ -270,7 +372,17 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    final draft = ref.read(encounterProvider(_args)).draft;
+    if (draft.consultation == null) {
+      _notifier.setConsultation(
+        ConsultationDocument(
+          template: draft.classCode == EncounterClassCodes.telehealth
+              ? ConsultationTemplate.telehealth
+              : ConsultationTemplate.acute,
+        ),
+      );
+    }
     final success = await _notifier.finalize();
     if (success && mounted) {
       ScaffoldMessenger.of(context)
@@ -320,6 +432,40 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
     }
   }
 
+  Future<void> _reviewRetainedDraft(EncounterDraft draft) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Retained local draft'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Compare this draft with the current consultation before re-entering changes.',
+            ),
+            if (draft.reason case final String reason) Text(reason),
+            if (draft.note case final String note) Text(note),
+            for (final field
+                in draft.consultation?.fields ?? const <ConsultationField>[])
+              ListTile(title: Text(field.label), subtitle: Text(field.value)),
+            if (draft.assessment case final String assessment) Text(assessment),
+            for (final diagnosis in draft.diagnoses) Text(diagnosis.display),
+            for (final vital in draft.vitals)
+              if (vital.value != null)
+                Text('${vital.label}: ${vital.value} ${vital.unit}'),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _addAddendum(AppLocalizations l10n) async {
     // The dialog owns + disposes its controller (see [_AddendumDialog]); disposing a
     // local controller synchronously after `showDialog` races the exit animation and
@@ -338,6 +484,65 @@ class _EncounterScreenState extends ConsumerState<EncounterScreen> {
         );
     }
   }
+}
+
+class _ChartContext extends StatelessWidget {
+  const _ChartContext({required this.patientId});
+
+  final String patientId;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: const Text('Review available history'),
+    children: [
+      Consumer(
+        builder: (context, ref, child) {
+          final provider = clinicianRecordProvider(patientId, null);
+          return ref
+              .watch(provider)
+              .when(
+                data: (summary) {
+                  final visits = summary.timeline
+                      .where(
+                        (entry) =>
+                            entry.entryType == TimelineEntryType.encounter &&
+                            !entry.isVaulted,
+                      )
+                      .take(3)
+                      .toList(growable: false);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClinicianSummaryHeader(summary: summary),
+                      if (visits.isNotEmpty)
+                        const ListTile(title: Text('Recent accessible visits')),
+                      for (final visit in visits)
+                        ListTile(
+                          title: Text(visit.title),
+                          subtitle: visit.occurredAt == null
+                              ? null
+                              : Text(
+                                  AppDateFormat.of(
+                                    'd MMM yyyy',
+                                  ).format(visit.occurredAt!),
+                                ),
+                        ),
+                    ],
+                  );
+                },
+                loading: () => const LinearProgressIndicator(),
+                error: (error, stackTrace) => ListTile(
+                  title: const Text('Chart context unavailable'),
+                  trailing: TextButton(
+                    onPressed: () => ref.invalidate(provider),
+                    child: const Text('Retry'),
+                  ),
+                ),
+              );
+        },
+      ),
+    ],
+  );
 }
 
 /// A labelled, bordered text field (Calm Clinical flat — never glass/depth).
@@ -492,11 +697,13 @@ class _RestoreBanner extends StatelessWidget {
   const _RestoreBanner({
     required this.draft,
     required this.onResume,
+    required this.onReview,
     required this.onDiscard,
   });
 
   final EncounterDraft draft;
-  final VoidCallback onResume;
+  final VoidCallback? onResume;
+  final VoidCallback? onReview;
   final VoidCallback onDiscard;
 
   @override
@@ -521,18 +728,28 @@ class _RestoreBanner extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           SizedBox(height: dimens.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          if (onResume == null && onReview != null)
+            const Text(
+              'The saved draft and current encounter have different versions.',
+            ),
+          Wrap(
+            alignment: WrapAlignment.end,
             children: [
               TextButton(
                 onPressed: onDiscard,
                 child: Text(l10n.encounterRestoreDiscard),
               ),
               SizedBox(width: dimens.sm),
-              FilledButton(
-                onPressed: onResume,
-                child: Text(l10n.encounterRestoreResume),
-              ),
+              if (onResume != null)
+                FilledButton(
+                  onPressed: onResume,
+                  child: Text(l10n.encounterRestoreResume),
+                )
+              else if (onReview != null)
+                FilledButton(
+                  onPressed: onReview,
+                  child: const Text('Review retained draft'),
+                ),
             ],
           ),
         ],
@@ -557,6 +774,7 @@ class _EncounterHeader extends StatelessWidget {
     required this.patientName,
     required this.lifecycle,
     required this.saved,
+    required this.localSaveFailed,
   });
 
   /// The patient's display name, or null when the caller did not carry one
@@ -567,6 +785,7 @@ class _EncounterHeader extends StatelessWidget {
 
   /// True once a draft has been persisted — renders the "✓ Draft saved" line.
   final bool saved;
+  final bool localSaveFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -594,6 +813,8 @@ class _EncounterHeader extends StatelessWidget {
             if (saved) _DraftSavedLine(),
           ],
         ),
+        if (localSaveFailed)
+          const Text('Local draft could not be saved. Keep this screen open.'),
       ],
     );
   }

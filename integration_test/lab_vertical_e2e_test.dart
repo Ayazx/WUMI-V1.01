@@ -265,8 +265,7 @@ void main() {
       // ── 8. Publish lifecycle via the REAL RPCs (order→result→record). ─────────
       // Server-drive the LAB-03/04 write chain as the holding lab (the grid is keyless
       // → tapped exhaustively in the on-device UAT; here we prove the REAL server
-      // functions COMPOSE): resolve the draft report (C4) → upsert ONE CBC analyte
-      // value → publish with the server-verified step-up (C10/AUTH-07).
+      // functions COMPOSE): resolve the draft report (C4) → upsert the required CBC measurements → publish with the server-verified step-up (C10/AUTH-07).
       final reportRes = await rpcAsSeedUser(
         _kLabTechEmail,
         'api_get_or_create_lab_diagnostic_report',
@@ -278,25 +277,33 @@ void main() {
           reason: 'api_get_or_create_lab_diagnostic_report RETURNS the report uuid');
       final reportId = reportRes.body as String;
 
-      final upsertRes = await rpcAsSeedUser(
-        _kLabTechEmail,
-        'api_upsert_result_observation',
-        params: {
-          'p_service_request_id': realtimeOrderId,
-          'p_diagnostic_report_id': reportId,
-          'p_code_system': _kLoincSystem,
-          'p_code': _kCbcPanelCode,
-          'p_code_display': 'CBC panel result (E2E)',
-          'p_value_type': 'quantity',
-          'p_value_quantity': 13.5,
-          'p_unit': 'g/dL',
-          'p_range_low': 13.0,
-          'p_range_high': 17.0,
-          'p_range_unit': 'g/dL',
-        },
-      );
-      expect(upsertRes.isSuccess, isTrue,
-          reason: 'C12: the holding lab upserts one draft result value: $upsertRes');
+      const measurements = [
+        ('6690-2', 7.4, '10*3/uL'),
+        ('789-8', 4.55, '10*6/uL'),
+        ('718-7', 13.2, 'g/dL'),
+        ('4544-3', 40.1, '%'),
+        ('787-2', 88.1, 'fL'),
+        ('785-6', 29.0, 'pg'),
+        ('786-4', 32.9, 'g/dL'),
+        ('777-3', 250, '10*3/uL'),
+      ];
+      for (final (code, value, unit) in measurements) {
+        final upsertRes = await rpcAsSeedUser(
+          _kLabTechEmail,
+          'api_upsert_result_observation',
+          params: {
+            'p_service_request_id': realtimeOrderId,
+            'p_diagnostic_report_id': reportId,
+            'p_code_system': _kLoincSystem,
+            'p_code': code,
+            'p_value_type': 'quantity',
+            'p_value_quantity': value,
+            'p_unit': unit,
+          },
+        );
+        expect(upsertRes.isSuccess, isTrue,
+            reason: 'The holding lab saves required CBC measurement $code: $upsertRes');
+      }
 
       final publishRes = await rpcAsSeedUser(
         _kLabTechEmail,

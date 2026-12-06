@@ -22,6 +22,9 @@ class DosageForm extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final dimens = context.wumiDimens;
     final n = ref.read(prescribeProvider(args).notifier);
+    final product = ref.watch(
+      prescribeProvider(args).select((state) => state.marketProduct),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,11 +55,13 @@ class DosageForm extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _TextField(
-                label: l10n.prescribeRoute,
-                hint: l10n.prescribeRouteHint,
-                onChanged: n.setRoute,
-              ),
+              child: product == null
+                  ? _TextField(
+                      label: l10n.prescribeRoute,
+                      hint: l10n.prescribeRouteHint,
+                      onChanged: n.setRoute,
+                    )
+                  : Text(l10n.prescribeMarketRoute(product.route)),
             ),
             SizedBox(width: dimens.sm),
             Expanded(
@@ -98,10 +103,12 @@ class DosageForm extends ConsumerWidget {
           ],
         ),
         SizedBox(height: dimens.md),
-        Text(l10n.prescribeInstructions,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.wumiColors.textSecondary,
-                )),
+        Text(
+          l10n.prescribeInstructions,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.wumiColors.textSecondary,
+          ),
+        ),
         SizedBox(height: dimens.xs),
         TextField(
           minLines: 1,
@@ -131,10 +138,12 @@ class _TextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.wumiColors.textSecondary,
-                )),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.wumiColors.textSecondary,
+          ),
+        ),
         SizedBox(height: dimens.xs),
         TextField(
           onChanged: onChanged,
@@ -162,10 +171,12 @@ class _NumberField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.wumiColors.textSecondary,
-                )),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.wumiColors.textSecondary,
+          ),
+        ),
         SizedBox(height: dimens.xs),
         TextField(
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

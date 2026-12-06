@@ -44,6 +44,8 @@ class AnalyticsKpi {
     required this.value,
     required this.unit,
     this.deltaPct,
+    this.hasValue = true,
+    this.detail = '',
   });
 
   final String key;
@@ -51,6 +53,8 @@ class AnalyticsKpi {
   final double value;
   final String unit;
   final double? deltaPct;
+  final bool hasValue;
+  final String detail;
 
   factory AnalyticsKpi.fromJson(Map<String, dynamic> json) => AnalyticsKpi(
         key: _toString(json['key']),
@@ -58,9 +62,12 @@ class AnalyticsKpi {
         value: _toDouble(json['value']),
         unit: _toString(json['unit'], 'count'),
         deltaPct: _toNullableDouble(json['delta_pct']),
+        hasValue: _toNullableDouble(json['value']) != null,
+        detail: _toString(json['detail']),
       );
 
   String formattedValue() {
+    if (!hasValue) return 'No data';
     if (unit == '%') {
       return '${value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1)}%';
     }

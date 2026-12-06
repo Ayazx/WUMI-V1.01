@@ -36,6 +36,7 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
   final _controller = TextEditingController();
   List<CodedItem> _results = const [];
   bool _searching = false;
+  int _searchVersion = 0;
 
   @override
   void dispose() {
@@ -45,24 +46,33 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
 
   Future<void> _search(String query) async {
     final l10n = AppLocalizations.of(context)!;
+    final version = ++_searchVersion;
     if (query.trim().length < kCodedSearchMinChars) {
-      setState(() => _results = const []);
+      setState(() {
+        _results = const [];
+        _searching = false;
+      });
       return;
     }
-    setState(() => _searching = true);
+    setState(() {
+      _searching = true;
+      _results = const [];
+    });
     try {
-      final results = await ref.read(codedCatalogRepositoryProvider).searchCodes(
+      final results = await ref
+          .read(codedCatalogRepositoryProvider)
+          .searchCodes(
             system: EncounterRepository.icd10System,
             query: query,
             errorMessage: l10n.encounterDiagnosisSearchError,
           );
-      if (!mounted) return;
+      if (!mounted || version != _searchVersion) return;
       setState(() {
         _results = results;
         _searching = false;
       });
     } on CodedCatalogException {
-      if (!mounted) return;
+      if (!mounted || version != _searchVersion) return;
       setState(() {
         _results = const [];
         _searching = false;
@@ -70,12 +80,43 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
     }
   }
 
-  void _addCoded(CodedItem item) {
-    widget.onAdd(EncounterDiagnosis(
-      codeSystem: item.system,
-      codeCode: item.code,
-      display: item.display,
-    ));
+  Future<void> _addCoded(CodedItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Record diagnostic certainty'),
+        content: Text('${item.code} · ${item.display}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Record as provisional'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Record as established'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !widget.enabled || confirmed == null) return;
+    if (confirmed) {
+      widget.onAdd(
+        EncounterDiagnosis(
+          codeSystem: item.system,
+          codeCode: item.code,
+          display: item.display,
+        ),
+      );
+    } else {
+      // The legacy coded-diagnosis RPC always promotes a coded entry to an
+      // established problem. Preserve provisional wording without that promotion.
+      final text = 'Provisional diagnosis: ${item.display}';
+      widget.onAdd(EncounterDiagnosis(display: text, note: text));
+    }
     _clear();
   }
 
@@ -87,8 +128,12 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
   }
 
   void _clear() {
+    ++_searchVersion;
     _controller.clear();
-    setState(() => _results = const []);
+    setState(() {
+      _results = const [];
+      _searching = false;
+    });
     FocusScope.of(context).unfocus();
   }
 
@@ -128,8 +173,10 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
                   for (final item in _results)
                     ListTile(
                       dense: true,
-                      title: Text('${item.code} · ${item.display}',
-                          style: Theme.of(context).textTheme.bodyMedium),
+                      title: Text(
+                        '${item.code} · ${item.display}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                       onTap: () => _addCoded(item),
                     ),
                 ],
@@ -142,17 +189,20 @@ class _DiagnosisPickerState extends ConsumerState<DiagnosisPicker> {
               child: TextButton.icon(
                 onPressed: _addFreeText,
                 icon: const Icon(Symbols.edit_note, size: 18),
-                label: Text(l10n.encounterDiagnosisFreeText(_controller.text.trim())),
+                label: Text(
+                  l10n.encounterDiagnosisFreeText(_controller.text.trim()),
+                ),
               ),
             ),
           SizedBox(height: dimens.sm),
         ],
         if (widget.diagnoses.isEmpty)
-          Text(l10n.encounterDiagnosisEmpty,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colors.textSecondary))
+          Text(
+            l10n.encounterDiagnosisEmpty,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+          )
         else
           Wrap(
             // Each chip's remove control now carries a full 48dp tap target
@@ -208,10 +258,10 @@ class _DxChip extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
-                  ?.copyWith(color: colors.primary, fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           if (removable)

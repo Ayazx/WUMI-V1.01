@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/net/offline_detection.dart';
 import '../../../pharmacist/domain/medication_safety.dart';
+import '../domain/market_medication.dart';
 
 /// A pickable pharmacy facility for the D6-01 prescription-visibility selector (id +
 /// name only). The prescribing clinician is NOT a member of the pharmacies, so the
@@ -15,7 +16,15 @@ typedef PharmacyFacilityOption = ({String id, String name});
 /// finalized/other encounter is [locked] (linked_encounter_locked_or_invalid); a
 /// missing encounter is [notFound]; a capability failure (a nurse — prescribing is
 /// doctor-only) is [permissionDenied]; a connectivity failure is [offline].
-enum PrescribeErrorKind { offline, locked, notFound, permissionDenied, generic }
+enum PrescribeErrorKind {
+  offline,
+  locked,
+  notFound,
+  permissionDenied,
+  productUnavailable,
+  catalogSafety,
+  generic,
+}
 
 /// A typed failure carrying the [PrescribeErrorKind] the screen localizes. The
 /// draft is NEVER lost on any of these (the form keeps the medicine + dosage).
@@ -88,13 +97,23 @@ class PrescribeRepository {
     // note (encrypted server-side). Surfaced to the pharmacist at dispense (D6-46).
     List<Map<String, String>>? prescribeInteractionAck,
     String? prescribeInteractionOverride,
+    MarketMedication? marketProduct,
+    String? requestKey,
+    String? dispenseUnit,
   }) async {
     try {
-      await _supabase.rpc('api_create_medication_request', params: {
+      final params = <String, dynamic>{
         'p_encounter_id': encounterId,
-        'p_system': system,
-        'p_code': code,
-        'p_display': display,
+        if (marketProduct == null) ...{
+          'p_system': system,
+          'p_code': code,
+          'p_display': display,
+        } else ...{
+          'p_product_id': marketProduct.id,
+          'p_selection_signature': marketProduct.selectionSignature,
+          'p_request_key': requestKey,
+          'p_dispense_unit': dispenseUnit,
+        },
         'p_dose_quantity': doseQuantity,
         'p_dose_unit': doseUnit,
         'p_route': route,
@@ -109,20 +128,40 @@ class PrescribeRepository {
         'p_allergy_override': allergyOverride,
         'p_allergy_override_reason': allergyOverrideReason,
         'p_visibility_scope': visibilityScope,
-        'p_target_pharmacy_ids':
-            targetPharmacyIds.isEmpty ? null : targetPharmacyIds,
+        'p_target_pharmacy_ids': targetPharmacyIds.isEmpty
+            ? null
+            : targetPharmacyIds,
         'p_prescribe_interaction_ack':
             (prescribeInteractionAck == null || prescribeInteractionAck.isEmpty)
-                ? null
-                : prescribeInteractionAck,
+            ? null
+            : prescribeInteractionAck,
         'p_prescribe_interaction_override': prescribeInteractionOverride,
-      });
+      };
+      await _supabase.rpc(
+        marketProduct == null
+            ? 'api_create_medication_request'
+            : 'api_create_catalog_medication_request',
+        params: params,
+      );
     } on PostgrestException catch (e) {
       throw PrescribeException(_kindFor(e.message));
     } catch (e) {
-      if (looksOffline(e)) throw const PrescribeException(PrescribeErrorKind.offline);
+      if (looksOffline(e)) {
+        throw const PrescribeException(PrescribeErrorKind.offline);
+      }
       rethrow;
     }
+  }
+
+  Future<MarketMedicationSearch> searchMarketMedications(
+    String encounterId,
+    String query,
+  ) async {
+    final response = await _supabase.rpc(
+      'api_search_market_medications',
+      params: {'p_encounter_id': encounterId, 'p_query': query},
+    );
+    return MarketMedicationSearch.fromJson(response as Map);
   }
 
   /// The D6-01 pharmacy-visibility picker options — active pharmacy facilities
@@ -135,10 +174,12 @@ class PrescribeRepository {
     if (res is! List) return const [];
     return res
         .whereType<Map>()
-        .map((e) => (
-              id: (e['id'] as String?) ?? '',
-              name: (e['name'] as String?) ?? '',
-            ))
+        .map(
+          (e) => (
+            id: (e['id'] as String?) ?? '',
+            name: (e['name'] as String?) ?? '',
+          ),
+        )
         .where((o) => o.id.isNotEmpty)
         .toList(growable: false);
   }
@@ -154,13 +195,15 @@ class PrescribeRepository {
     required String patientId,
     required List<String> candidateIngredientRxcuis,
   }) async {
-    final json = await _supabase.rpc(
-      'api_check_medication_safety',
-      params: {
-        'p_patient_id': patientId,
-        'p_candidate_ingredient_rxcuis': candidateIngredientRxcuis,
-      },
-    ) as Map<String, dynamic>;
+    final json =
+        await _supabase.rpc(
+              'api_check_medication_safety',
+              params: {
+                'p_patient_id': patientId,
+                'p_candidate_ingredient_rxcuis': candidateIngredientRxcuis,
+              },
+            )
+            as Map<String, dynamic>;
     return MedicationSafetyResult.fromJson(json);
   }
 
@@ -173,6 +216,17 @@ class PrescribeRepository {
     }
     if (message.contains('not_authorized')) {
       return PrescribeErrorKind.permissionDenied;
+    }
+    if (message == 'medication_product_unavailable') {
+      return PrescribeErrorKind.productUnavailable;
+    }
+    if (const {
+      'medication_allergy_review_required',
+      'contraindicated_blocked',
+      'safety_check_failed',
+      'medication_route_mismatch',
+    }.contains(message)) {
+      return PrescribeErrorKind.catalogSafety;
     }
     return PrescribeErrorKind.generic;
   }

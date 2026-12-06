@@ -22,9 +22,12 @@ import '../domain/encounter_draft.dart';
 /// zero extra wiring. [purgeAll] is the explicit hook (used by a targeted purge /
 /// the logout-purge test); the shared-namespace `deleteAll()` is the belt.
 class EncounterDraftStore {
-  EncounterDraftStore({required this.ownerId, required this.currentOwner, FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(aOptions: AndroidOptions());
+  EncounterDraftStore({
+    required this.ownerId,
+    required this.currentOwner,
+    FlutterSecureStorage? storage,
+  }) : _storage =
+           storage ?? const FlutterSecureStorage(aOptions: AndroidOptions());
 
   final FlutterSecureStorage _storage;
   final String? ownerId;
@@ -39,10 +42,17 @@ class EncounterDraftStore {
       '$keyPrefix${ownerId}_${patientId}_${encounterId ?? 'new'}';
 
   /// Serializes [draft] to an encrypted secure-storage blob.
-  Future<void> save(EncounterDraft draft) async {
+  Future<void> save(EncounterDraft draft) => _saveAt(draft, draft.encounterId);
+
+  /// Preserves the original entry point when a new encounter receives a server
+  /// id during a save and a later step of signing fails.
+  Future<void> saveFromNewEncounter(EncounterDraft draft) =>
+      _saveAt(draft, null);
+
+  Future<void> _saveAt(EncounterDraft draft, String? entryEncounterId) async {
     if (!_active) throw StateError('Encounter draft account changed');
     await _storage.write(
-      key: _key(draft.patientId, draft.encounterId),
+      key: _key(draft.patientId, entryEncounterId),
       value: jsonEncode(draft.toJson()),
     );
   }

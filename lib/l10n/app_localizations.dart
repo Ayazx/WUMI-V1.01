@@ -2728,6 +2728,72 @@ abstract class AppLocalizations {
   /// **'Final'**
   String get labReportStatusFinal;
 
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'No measurements are configured for this order. Check the laboratory catalog.'**
+  String get labResultUnmappedOrder;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Complete all required measurements in the configured units before releasing this report.'**
+  String get labResultIncompletePanel;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Amended'**
+  String get labPublishedAmended;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected'**
+  String get labPublishedCorrected;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Appended'**
+  String get labPublishedAppended;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Collected'**
+  String get labPublishedCollected;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get labPublishedIssued;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Laboratory conclusion'**
+  String get labPublishedConclusion;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'This report was released without a readable result or attachment. Contact the laboratory to verify it.'**
+  String get labPublishedMissingPayload;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Report attachment'**
+  String get labPublishedAttachment;
+
+  /// Laboratory report workflow
+  ///
+  /// In en, this message translates to:
+  /// **'Value unavailable'**
+  String get labPublishedValueUnavailable;
+
   /// Lab Results tab — the affordance on a Draft row that reopens the result grid
   ///
   /// In en, this message translates to:
@@ -8211,6 +8277,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allergy check'**
   String get prescribeSectionAllergyCheck;
+
+  /// No description provided for @prescribeMarketSource.
+  ///
+  /// In en, this message translates to:
+  /// **'{country} market · {authority}'**
+  String prescribeMarketSource(String country, String authority);
+
+  /// No description provided for @prescribeMarketProductDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration {registration} · Catalog {version}'**
+  String prescribeMarketProductDetail(String registration, String version);
+
+  /// No description provided for @prescribeMarketUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The verified market catalog is unavailable. The generic formulary remains separate.'**
+  String get prescribeMarketUnavailable;
+
+  /// No description provided for @prescribeMarketDispenseUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispense unit'**
+  String get prescribeMarketDispenseUnit;
+
+  /// No description provided for @prescribeMarketReview.
+  ///
+  /// In en, this message translates to:
+  /// **'I reviewed this product, strength, formulation, and route of {route}.'**
+  String prescribeMarketReview(String route);
+
+  /// No description provided for @prescribeMarketRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered route · {route}'**
+  String prescribeMarketRoute(String route);
+
+  /// No description provided for @prescribeMarketSelectionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The catalog changed or the product is unavailable. Search again before prescribing.'**
+  String get prescribeMarketSelectionExpired;
+
+  /// No description provided for @prescribeMarketSafetyRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'The safety or route check did not permit this prescription. Review the patient record and product before continuing.'**
+  String get prescribeMarketSafetyRefusal;
 
   /// Medicine search field placeholder
   ///

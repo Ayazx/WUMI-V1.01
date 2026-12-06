@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/auth/supabase_provider.dart';
 import '../../../pharmacist/domain/medication_safety.dart';
 import '../data/prescribe_repository.dart';
+import '../domain/market_medication.dart';
 import '../domain/prescription_draft.dart';
 
 // The medicine picker reuses the shared CodedCatalogRepository (the "search, not
@@ -39,10 +42,10 @@ PrescribeRepository prescribeRepository(Ref ref) =>
 @riverpod
 Future<bool> canPrescribe(Ref ref) async {
   final supabase = ref.watch(supabaseClientProvider);
-  final result = await supabase.rpc('api_has_permission', params: {
-    'p_permission': 'medication_request.write',
-    'p_facility_id': null,
-  });
+  final result = await supabase.rpc(
+    'api_has_permission',
+    params: {'p_permission': 'medication_request.write', 'p_facility_id': null},
+  );
   return result as bool? ?? false;
 }
 
@@ -71,8 +74,13 @@ typedef PrescribeSafetyArgs = ({String patientId, String rxcui});
 /// renders its fail-CLOSED state (advisory: the doctor can still prescribe, the allergy
 /// gate still applies). It never fabricates an all-clear.
 @riverpod
-Future<MedicationSafetyResult> prescribeSafety(Ref ref, PrescribeSafetyArgs args) {
-  return ref.watch(prescribeRepositoryProvider).checkCandidateSafety(
+Future<MedicationSafetyResult> prescribeSafety(
+  Ref ref,
+  PrescribeSafetyArgs args,
+) {
+  return ref
+      .watch(prescribeRepositoryProvider)
+      .checkCandidateSafety(
         patientId: args.patientId,
         candidateIngredientRxcuis: [args.rxcui],
       );
@@ -92,12 +100,32 @@ class PrescribeFormState {
     this.targetPharmacyIds = const [],
     this.availablePharmacies,
     this.interactionAcks = const {},
+    this.marketProduct,
+    this.marketProductReviewed = false,
+    this.dispenseUnit = '',
   });
 
   final PrescriptionDraft draft;
   final bool submitting;
   final PrescribeErrorKind? actionError;
   final bool prescribed;
+  final MarketMedication? marketProduct;
+  final bool marketProductReviewed;
+  final String dispenseUnit;
+
+  bool get marketDosageReady {
+    if (marketProduct == null) return true;
+    return marketProductReviewed &&
+        dispenseUnit.trim().isNotEmpty &&
+        draft.frequency.trim().isNotEmpty &&
+        _positiveQuantity(draft.dispenseQuantity) &&
+        _positiveQuantity(draft.doseQuantity);
+  }
+
+  static bool _positiveQuantity(String value) {
+    final quantity = num.tryParse(value.trim());
+    return quantity != null && quantity.isFinite && quantity > 0;
+  }
 
   /// D6-01 pharmacy-visibility scope: 'global' (any pharmacy — the default) /
   /// 'targeted' (a selected set) / 'named' (one pharmacy).
@@ -131,17 +159,25 @@ class PrescribeFormState {
     List<String>? targetPharmacyIds,
     List<PharmacyFacilityOption>? availablePharmacies,
     Map<String, InteractionAck>? interactionAcks,
-  }) =>
-      PrescribeFormState(
-        draft: draft ?? this.draft,
-        submitting: submitting ?? this.submitting,
-        actionError: clearActionError ? null : (actionError ?? this.actionError),
-        prescribed: prescribed ?? this.prescribed,
-        visibilityScope: visibilityScope ?? this.visibilityScope,
-        targetPharmacyIds: targetPharmacyIds ?? this.targetPharmacyIds,
-        availablePharmacies: availablePharmacies ?? this.availablePharmacies,
-        interactionAcks: interactionAcks ?? this.interactionAcks,
-      );
+    MarketMedication? marketProduct,
+    bool clearMarketProduct = false,
+    bool? marketProductReviewed,
+    String? dispenseUnit,
+  }) => PrescribeFormState(
+    draft: draft ?? this.draft,
+    submitting: submitting ?? this.submitting,
+    actionError: clearActionError ? null : (actionError ?? this.actionError),
+    prescribed: prescribed ?? this.prescribed,
+    visibilityScope: visibilityScope ?? this.visibilityScope,
+    targetPharmacyIds: targetPharmacyIds ?? this.targetPharmacyIds,
+    availablePharmacies: availablePharmacies ?? this.availablePharmacies,
+    interactionAcks: interactionAcks ?? this.interactionAcks,
+    marketProduct: clearMarketProduct
+        ? null
+        : (marketProduct ?? this.marketProduct),
+    marketProductReviewed: marketProductReviewed ?? this.marketProductReviewed,
+    dispenseUnit: dispenseUnit ?? this.dispenseUnit,
+  );
 }
 
 /// Drives the e-prescribe form (RX-01). Online-only (NO outbox branch — a clinical
@@ -152,6 +188,7 @@ class PrescribeFormState {
 @riverpod
 class PrescribeNotifier extends _$PrescribeNotifier {
   late PrescribeArgs _args;
+  String? _marketRequestKey;
 
   @override
   PrescribeFormState build(PrescribeArgs args) {
@@ -164,20 +201,53 @@ class PrescribeNotifier extends _$PrescribeNotifier {
   /// D6-09 advisory findings (the previous acknowledgements no longer apply, and a
   /// stale ack must never persist against a different drug).
   void selectMedication(SelectedMedication medication) {
+    _marketRequestKey = null;
     state = state.copyWith(
-      draft: state.draft
-          .copyWith(medication: medication, allergyOverride: false, overrideReason: null),
+      draft: state.draft.copyWith(
+        medication: medication,
+        allergyOverride: false,
+        overrideReason: null,
+      ),
       interactionAcks: const {},
+      clearMarketProduct: true,
+      marketProductReviewed: false,
+      dispenseUnit: '',
       clearActionError: true,
       prescribed: false,
     );
   }
 
+  void selectMarketMedication(MarketMedication product) {
+    selectMedication(
+      SelectedMedication(
+        codeSystem: PrescribeRepository.formularySystem,
+        codeCode: product.formularyCode,
+        display: product.display,
+      ),
+    );
+    state = state.copyWith(marketProduct: product);
+  }
+
+  void setMarketProductReviewed(bool reviewed) => state = state.copyWith(
+    marketProductReviewed: reviewed,
+    clearActionError: true,
+  );
+
+  void setDispenseUnit(String value) =>
+      state = state.copyWith(dispenseUnit: value, clearActionError: true);
+
   void clearMedication() {
+    _marketRequestKey = null;
     state = state.copyWith(
-      draft: state.draft
-          .copyWith(medication: null, allergyOverride: false, overrideReason: null),
+      draft: state.draft.copyWith(
+        medication: null,
+        allergyOverride: false,
+        overrideReason: null,
+      ),
       interactionAcks: const {},
+      clearMarketProduct: true,
+      marketProductReviewed: false,
+      dispenseUnit: '',
       clearActionError: true,
       prescribed: false,
     );
@@ -212,8 +282,9 @@ class PrescribeNotifier extends _$PrescribeNotifier {
   Future<void> loadPharmacyFacilities() async {
     if (state.availablePharmacies != null) return;
     try {
-      final options =
-          await ref.read(prescribeRepositoryProvider).listPharmacyFacilities();
+      final options = await ref
+          .read(prescribeRepositoryProvider)
+          .listPharmacyFacilities();
       if (!ref.mounted) return;
       state = state.copyWith(availablePharmacies: options);
     } catch (_) {
@@ -232,16 +303,19 @@ class PrescribeNotifier extends _$PrescribeNotifier {
     );
   }
 
-  void setDoseQuantity(String v) => _patch(state.draft.copyWith(doseQuantity: v));
+  void setDoseQuantity(String v) =>
+      _patch(state.draft.copyWith(doseQuantity: v));
   void setDoseUnit(String v) => _patch(state.draft.copyWith(doseUnit: v));
   void setRoute(String v) => _patch(state.draft.copyWith(route: v));
   void setFrequency(String v) => _patch(state.draft.copyWith(frequency: v));
-  void setDurationDays(String v) => _patch(state.draft.copyWith(durationDays: v));
+  void setDurationDays(String v) =>
+      _patch(state.draft.copyWith(durationDays: v));
   void setDispenseQuantity(String v) =>
       _patch(state.draft.copyWith(dispenseQuantity: v));
   void setRefillsAllowed(String v) =>
       _patch(state.draft.copyWith(refillsAllowed: v));
-  void setInstructions(String v) => _patch(state.draft.copyWith(instructions: v));
+  void setInstructions(String v) =>
+      _patch(state.draft.copyWith(instructions: v));
 
   /// Records (or clears) the D4-26 allergy override — the [reason] names the matched
   /// allergen(s) so the persisted override is meaningful, never UI-only.
@@ -255,8 +329,11 @@ class PrescribeNotifier extends _$PrescribeNotifier {
     );
   }
 
-  void _patch(PrescriptionDraft draft) =>
-      state = state.copyWith(draft: draft, clearActionError: true, prescribed: false);
+  void _patch(PrescriptionDraft draft) => state = state.copyWith(
+    draft: draft,
+    clearActionError: true,
+    prescribed: false,
+  );
 
   /// Creates the MedicationRequest. Returns true on success; on failure it surfaces
   /// the typed error and KEEPS the draft. The screen owns the required-dosage +
@@ -276,11 +353,16 @@ class PrescribeNotifier extends _$PrescribeNotifier {
     final s = state;
     if (s.submitting ||
         !s.draft.hasRequiredDosage ||
+        !s.marketDosageReady ||
         !allergiesResolved ||
         !s.visibilityValid) {
       return false;
     }
-    state = s.copyWith(submitting: true, clearActionError: true, prescribed: false);
+    state = s.copyWith(
+      submitting: true,
+      clearActionError: true,
+      prescribed: false,
+    );
 
     final repo = ref.read(prescribeRepositoryProvider);
     final d = s.draft;
@@ -292,7 +374,7 @@ class PrescribeNotifier extends _$PrescribeNotifier {
         display: d.medication!.display,
         doseQuantity: _numOrNull(d.doseQuantity),
         doseUnit: _strOrNull(d.doseUnit),
-        route: _strOrNull(d.route),
+        route: s.marketProduct?.route ?? _strOrNull(d.route),
         frequency: _strOrNull(d.frequency),
         durationDays: _intOrNull(d.durationDays),
         dispenseQuantity: _numOrNull(d.dispenseQuantity),
@@ -309,6 +391,13 @@ class PrescribeNotifier extends _$PrescribeNotifier {
         targetPharmacyIds: s.targetPharmacyIds,
         prescribeInteractionAck: interactionAck,
         prescribeInteractionOverride: interactionOverride,
+        marketProduct: s.marketProduct,
+        requestKey: s.marketProduct == null
+            ? null
+            : (_marketRequestKey ??= _newRequestKey()),
+        dispenseUnit: s.marketProduct == null
+            ? null
+            : _strOrNull(s.dispenseUnit),
       );
       if (!ref.mounted) return true;
       state = state.copyWith(submitting: false, prescribed: true);
@@ -318,6 +407,18 @@ class PrescribeNotifier extends _$PrescribeNotifier {
       state = state.copyWith(submitting: false, actionError: e.kind);
       return false;
     }
+  }
+
+  static String _newRequestKey() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}'
+        '-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
   static num? _numOrNull(String s) =>

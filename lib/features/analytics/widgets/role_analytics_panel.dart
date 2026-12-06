@@ -625,6 +625,16 @@ class _KpiTile extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
           ),
+          if (kpi.detail.isNotEmpty) ...[
+            SizedBox(height: dimens.xs / 2),
+            Text(
+              kpi.detail,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: textSecondary),
+            ),
+          ],
           if (delta != null) ...[
             SizedBox(height: dimens.xs / 2),
             Text(

@@ -1,3 +1,5 @@
+import 'consultation_document.dart';
+
 // The in-memory + serializable state of the encounter documentation form
 // (ENC-02). Plain immutable DTOs with copyWith/toJson/fromJson — the established
 // codebase precedent for typed models that also serialize (04-03 `clinician_summary`,
@@ -19,7 +21,12 @@ abstract final class EncounterClassCodes {
   static const String telehealth = 'VR';
 
   /// The ordered set the visit-type chips render.
-  static const List<String> all = [outpatient, emergency, inpatient, telehealth];
+  static const List<String> all = [
+    outpatient,
+    emergency,
+    inpatient,
+    telehealth,
+  ];
 }
 
 /// One diagnosis on the encounter — either a fully-coded ICD-10 pick
@@ -50,11 +57,11 @@ class EncounterDiagnosis {
   bool get isCoded => codeSystem != null && codeCode != null;
 
   Map<String, dynamic> toJson() => {
-        'code_system': codeSystem,
-        'code_code': codeCode,
-        'display': display,
-        'note': note,
-      };
+    'code_system': codeSystem,
+    'code_code': codeCode,
+    'display': display,
+    'note': note,
+  };
 
   factory EncounterDiagnosis.fromJson(Map<String, dynamic> json) =>
       EncounterDiagnosis(
@@ -106,30 +113,30 @@ class VitalEntry {
 
   /// Clears the entered value (a copyWith cannot set value back to null).
   VitalEntry cleared() => VitalEntry(
-        loincCode: loincCode,
-        label: label,
-        unit: unit,
-        normalLow: normalLow,
-        normalHigh: normalHigh,
-      );
+    loincCode: loincCode,
+    label: label,
+    unit: unit,
+    normalLow: normalLow,
+    normalHigh: normalHigh,
+  );
 
   Map<String, dynamic> toJson() => {
-        'loinc_code': loincCode,
-        'label': label,
-        'unit': unit,
-        'value': value,
-        'normal_low': normalLow,
-        'normal_high': normalHigh,
-      };
+    'loinc_code': loincCode,
+    'label': label,
+    'unit': unit,
+    'value': value,
+    'normal_low': normalLow,
+    'normal_high': normalHigh,
+  };
 
   factory VitalEntry.fromJson(Map<String, dynamic> json) => VitalEntry(
-        loincCode: (json['loinc_code'] as String?) ?? '',
-        label: (json['label'] as String?) ?? '',
-        unit: (json['unit'] as String?) ?? '',
-        value: (json['value'] as num?)?.toDouble(),
-        normalLow: (json['normal_low'] as num?)?.toDouble(),
-        normalHigh: (json['normal_high'] as num?)?.toDouble(),
-      );
+    loincCode: (json['loinc_code'] as String?) ?? '',
+    label: (json['label'] as String?) ?? '',
+    unit: (json['unit'] as String?) ?? '',
+    value: (json['value'] as num?)?.toDouble(),
+    normalLow: (json['normal_low'] as num?)?.toDouble(),
+    normalHigh: (json['normal_high'] as num?)?.toDouble(),
+  );
 }
 
 /// The full editable state of one encounter form + everything the encrypted
@@ -144,6 +151,8 @@ class EncounterDraft {
     this.reason,
     this.note,
     this.assessment,
+    this.consultation,
+    this.submissionKey,
     this.diagnoses = const [],
     this.vitals = const [],
     this.lifecycle = EncounterLifecycle.draft,
@@ -163,6 +172,10 @@ class EncounterDraft {
   final String? reason;
   final String? note;
   final String? assessment;
+  final ConsultationDocument? consultation;
+
+  /// Stable across retries of a structured signing request.
+  final String? submissionKey;
 
   final List<EncounterDiagnosis> diagnoses;
   final List<VitalEntry> vitals;
@@ -185,69 +198,80 @@ class EncounterDraft {
     String? reason,
     String? note,
     String? assessment,
+    ConsultationDocument? consultation,
+    String? submissionKey,
     List<EncounterDiagnosis>? diagnoses,
     List<VitalEntry>? vitals,
     EncounterLifecycle? lifecycle,
     DateTime? lastSavedAt,
     String? updatedAt,
-  }) =>
-      EncounterDraft(
-        encounterId: encounterId ?? this.encounterId,
-        patientId: patientId,
-        organizationId: organizationId,
-        patientName: patientName ?? this.patientName,
-        classCode: classCode ?? this.classCode,
-        reason: reason ?? this.reason,
-        note: note ?? this.note,
-        assessment: assessment ?? this.assessment,
-        diagnoses: diagnoses ?? this.diagnoses,
-        vitals: vitals ?? this.vitals,
-        lifecycle: lifecycle ?? this.lifecycle,
-        lastSavedAt: lastSavedAt ?? this.lastSavedAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  }) => EncounterDraft(
+    encounterId: encounterId ?? this.encounterId,
+    patientId: patientId,
+    organizationId: organizationId,
+    patientName: patientName ?? this.patientName,
+    classCode: classCode ?? this.classCode,
+    reason: reason ?? this.reason,
+    note: note ?? this.note,
+    assessment: assessment ?? this.assessment,
+    consultation: consultation ?? this.consultation,
+    submissionKey: submissionKey ?? this.submissionKey,
+    diagnoses: diagnoses ?? this.diagnoses,
+    vitals: vitals ?? this.vitals,
+    lifecycle: lifecycle ?? this.lifecycle,
+    lastSavedAt: lastSavedAt ?? this.lastSavedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   Map<String, dynamic> toJson() => {
-        'encounter_id': encounterId,
-        'patient_id': patientId,
-        'organization_id': organizationId,
-        'patient_name': patientName,
-        'class_code': classCode,
-        'reason': reason,
-        'note': note,
-        'assessment': assessment,
-        'diagnoses': diagnoses.map((d) => d.toJson()).toList(),
-        'vitals': vitals.map((v) => v.toJson()).toList(),
-        'lifecycle': lifecycle.name,
-        'last_saved_at': lastSavedAt?.toIso8601String(),
-        'updated_at': updatedAt,
-      };
+    'encounter_id': encounterId,
+    'patient_id': patientId,
+    'organization_id': organizationId,
+    'patient_name': patientName,
+    'class_code': classCode,
+    'reason': reason,
+    'note': note,
+    'assessment': assessment,
+    if (consultation != null) 'consultation': consultation!.toJson(),
+    if (submissionKey != null) 'submission_key': submissionKey,
+    'diagnoses': diagnoses.map((d) => d.toJson()).toList(),
+    'vitals': vitals.map((v) => v.toJson()).toList(),
+    'lifecycle': lifecycle.name,
+    'last_saved_at': lastSavedAt?.toIso8601String(),
+    'updated_at': updatedAt,
+  };
 
   factory EncounterDraft.fromJson(Map<String, dynamic> json) => EncounterDraft(
-        encounterId: json['encounter_id'] as String?,
-        patientId: (json['patient_id'] as String?) ?? '',
-        organizationId: (json['organization_id'] as String?) ?? '',
-        patientName: json['patient_name'] as String?,
-        classCode:
-            (json['class_code'] as String?) ?? EncounterClassCodes.outpatient,
-        reason: json['reason'] as String?,
-        note: json['note'] as String?,
-        assessment: json['assessment'] as String?,
-        diagnoses: (json['diagnoses'] as List<dynamic>? ?? [])
-            .cast<Map<String, dynamic>>()
-            .map(EncounterDiagnosis.fromJson)
-            .toList(),
-        vitals: (json['vitals'] as List<dynamic>? ?? [])
-            .cast<Map<String, dynamic>>()
-            .map(VitalEntry.fromJson)
-            .toList(),
-        lifecycle: EncounterLifecycle.values.firstWhere(
-          (e) => e.name == json['lifecycle'],
-          orElse: () => EncounterLifecycle.draft,
-        ),
-        lastSavedAt: json['last_saved_at'] == null
-            ? null
-            : DateTime.tryParse(json['last_saved_at'] as String),
-        updatedAt: json['updated_at'] as String?,
-      );
+    encounterId: json['encounter_id'] as String?,
+    patientId: (json['patient_id'] as String?) ?? '',
+    organizationId: (json['organization_id'] as String?) ?? '',
+    patientName: json['patient_name'] as String?,
+    classCode:
+        (json['class_code'] as String?) ?? EncounterClassCodes.outpatient,
+    reason: json['reason'] as String?,
+    note: json['note'] as String?,
+    assessment: json['assessment'] as String?,
+    consultation: json['consultation'] == null
+        ? null
+        : ConsultationDocument.fromJson(
+            json['consultation'] as Map<String, dynamic>,
+          ),
+    submissionKey: json['submission_key'] as String?,
+    diagnoses: (json['diagnoses'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(EncounterDiagnosis.fromJson)
+        .toList(),
+    vitals: (json['vitals'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(VitalEntry.fromJson)
+        .toList(),
+    lifecycle: EncounterLifecycle.values.firstWhere(
+      (e) => e.name == json['lifecycle'],
+      orElse: () => EncounterLifecycle.draft,
+    ),
+    lastSavedAt: json['last_saved_at'] == null
+        ? null
+        : DateTime.tryParse(json['last_saved_at'] as String),
+    updatedAt: json['updated_at'] as String?,
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -8,6 +10,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../reference_data/data/coded_catalog_repository.dart';
 import '../../../../reference_data/domain/coded_item.dart';
 import '../../data/prescribe_repository.dart';
+import '../../domain/market_medication.dart';
 import '../../domain/prescription_draft.dart';
 import '../../providers/prescribe_provider.dart';
 
@@ -20,13 +23,19 @@ import '../../providers/prescribe_provider.dart';
 class MedicinePicker extends ConsumerStatefulWidget {
   const MedicinePicker({
     super.key,
+    required this.encounterId,
     required this.selected,
+    required this.selectedMarket,
+    required this.onSelectMarket,
     required this.isMatched,
     required this.onSelect,
     required this.onClear,
   });
 
+  final String encounterId;
   final SelectedMedication? selected;
+  final MarketMedication? selectedMarket;
+  final ValueChanged<MarketMedication> onSelectMarket;
   final bool isMatched;
   final ValueChanged<SelectedMedication> onSelect;
   final VoidCallback onClear;
@@ -39,52 +48,73 @@ class _MedicinePickerState extends ConsumerState<MedicinePicker> {
   final _controller = TextEditingController();
   List<CodedItem> _results = const [];
   bool _searching = false;
+  MarketMedicationSearch? _market;
+  Timer? _debounce;
+  int _generation = 0;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _search(String query) async {
+  void _queryChanged(String value) {
+    final query = value.trim();
+    final generation = ++_generation;
+    _debounce?.cancel();
+    if (widget.selectedMarket != null) widget.onClear();
+    setState(() {
+      _results = const [];
+      _market = null;
+      _searching = query.length >= 2;
+    });
+    if (!_searching) return;
+    _debounce = Timer(
+      const Duration(milliseconds: 250),
+      () => _search(query, generation),
+    );
+  }
+
+  Future<void> _search(String query, int generation) async {
     final l10n = AppLocalizations.of(context)!;
-    if (query.trim().length < kCodedSearchMinChars) {
-      setState(() => _results = const []);
-      return;
-    }
-    setState(() => _searching = true);
-    final repo = ref.read(codedCatalogRepositoryProvider);
-    try {
-      // Search BOTH systems (RxNorm generic + local formulary) and merge — a doctor
-      // finds a generic OR a seeded common formulary item in one field.
-      final both = await Future.wait([
-        repo.searchCodes(
-          system: PrescribeRepository.rxnormSystem,
-          query: query,
-          errorMessage: l10n.prescribeSearchError,
-        ),
-        repo.searchCodes(
-          system: PrescribeRepository.formularySystem,
-          query: query,
-          errorMessage: l10n.prescribeSearchError,
-        ),
-      ]);
-      if (!mounted) return;
-      final merged = <String, CodedItem>{};
-      for (final item in [...both[0], ...both[1]]) {
-        merged['${item.system}|${item.code}'] = item;
+    final catalog = ref.read(codedCatalogRepositoryProvider);
+    final market = ref
+        .read(prescribeRepositoryProvider)
+        .searchMarketMedications(widget.encounterId, query)
+        .then<MarketMedicationSearch?>((value) => value, onError: (_) => null);
+    List<CodedItem> generic = const [];
+    if (query.length >= kCodedSearchMinChars) {
+      try {
+        final sources = await Future.wait([
+          catalog.searchCodes(
+            system: PrescribeRepository.rxnormSystem,
+            query: query,
+            errorMessage: l10n.prescribeSearchError,
+          ),
+          catalog.searchCodes(
+            system: PrescribeRepository.formularySystem,
+            query: query,
+            errorMessage: l10n.prescribeSearchError,
+          ),
+        ]);
+        generic = [
+          ...{
+            for (final item in [...sources[0], ...sources[1]])
+              '${item.system}|${item.code}': item,
+          }.values,
+        ];
+      } on CodedCatalogException {
+        // A generic search failure does not hide a verified market result.
       }
-      setState(() {
-        _results = merged.values.toList(growable: false);
-        _searching = false;
-      });
-    } on CodedCatalogException {
-      if (!mounted) return;
-      setState(() {
-        _results = const [];
-        _searching = false;
-      });
     }
+    final marketResult = await market;
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _results = generic;
+      _market = marketResult;
+      _searching = false;
+    });
   }
 
   void _addCoded(CodedItem item) {
@@ -106,8 +136,14 @@ class _MedicinePickerState extends ConsumerState<MedicinePicker> {
   }
 
   void _clear() {
+    ++_generation;
+    _debounce?.cancel();
     _controller.clear();
-    setState(() => _results = const []);
+    setState(() {
+      _results = const [];
+      _market = null;
+      _searching = false;
+    });
     FocusScope.of(context).unfocus();
   }
 
@@ -122,7 +158,8 @@ class _MedicinePickerState extends ConsumerState<MedicinePicker> {
       children: [
         TextField(
           controller: _controller,
-          onChanged: _search,
+          onChanged: _queryChanged,
+          maxLength: 80,
           decoration: InputDecoration(
             prefixIcon: const Icon(Symbols.search),
             hintText: l10n.prescribeSearchHint,
@@ -188,6 +225,33 @@ class _MedicinePickerState extends ConsumerState<MedicinePicker> {
             padding: EdgeInsetsDirectional.only(top: dimens.sm),
             child: LinearProgressIndicator(color: colors.primary),
           ),
+        if (_controller.text.trim().length >= 2 && !_searching)
+          Padding(
+            padding: EdgeInsetsDirectional.only(top: dimens.sm),
+            child: Text(
+              _market?.available == true
+                  ? l10n.prescribeMarketSource(
+                      _market!.countryCode ?? '',
+                      _market!.authority ?? '',
+                    )
+                  : l10n.prescribeMarketUnavailable,
+            ),
+          ),
+        if (_market != null)
+          for (final product in _market!.products)
+            ListTile(
+              title: Text(product.display),
+              subtitle: Text(
+                l10n.prescribeMarketProductDetail(
+                  product.registrationId,
+                  product.sourceVersion,
+                ),
+              ),
+              onTap: () {
+                widget.onSelectMarket(product);
+                _clear();
+              },
+            ),
         if (_results.isNotEmpty)
           Container(
             margin: EdgeInsetsDirectional.only(top: dimens.sm),

@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(24);
+SELECT plan(30);
 
 -- ── Fixtures ──────────────────────────────────────────────────────────────────
 -- Users:
@@ -294,6 +294,34 @@ SELECT ok(
     ) ->> 'status') = 'completed',
   '(22) receiving facility B transitions directed referral pending -> accepted -> completed'
 );
+
+SELECT set_config('test.response_at', (SELECT responded_at::text FROM public.clinical_referrals
+  WHERE id = current_setting('test.ref_stat')::uuid), true);
+SELECT throws_ok($$SELECT public.api_review_referral_response(
+  'fb000000-0000-0000-0000-000000000002',current_setting('test.ref_stat')::uuid,
+  current_setting('test.response_at')::timestamptz,'Receiving team cannot review on behalf of sender.')$$,
+  'P0001','not_authorized','receiving facility cannot close the sending review');
+
+SELECT set_config('request.jwt.claims', '{"sub":"fa000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT is((SELECT r->>'response_reviewed_at' FROM
+  jsonb_array_elements(public.api_list_referral_review_worklist('fb000000-0000-0000-0000-000000000001')) r
+  WHERE r->>'id' = current_setting('test.ref_stat')), NULL::text, 'receiving completion leaves sending review pending');
+SELECT throws_ok($$SELECT public.api_review_referral_response(
+  'fb000000-0000-0000-0000-000000000001',current_setting('test.ref_stat')::uuid,
+  current_setting('test.response_at')::timestamptz - interval '1 minute', 'Review of old clinical response.')$$,
+  'P0001','referral_response_changed','stale response version is refused');
+SELECT is(public.api_review_referral_response(
+  'fb000000-0000-0000-0000-000000000001',current_setting('test.ref_stat')::uuid,
+  current_setting('test.response_at')::timestamptz,'Discussed the receiving disposition and confirmed follow-up.') ->> 'reviewed',
+  'true','sending clinician records the disposition');
+SELECT is(public.api_review_referral_response(
+  'fb000000-0000-0000-0000-000000000001',current_setting('test.ref_stat')::uuid,
+  current_setting('test.response_at')::timestamptz,'A duplicate must not replace the first review.') ->> 'already_reviewed',
+  'true','replay does not replace a confirmed review');
+SELECT is((SELECT r->>'review_disposition' FROM
+  jsonb_array_elements(public.api_list_referral_review_worklist('fb000000-0000-0000-0000-000000000001')) r
+  WHERE r->>'id' = current_setting('test.ref_stat')),
+  'Discussed the receiving disposition and confirmed follow-up.','sending clinician reads the original disposition');
 
 -- ── (23)-(24) Patient self-read (api_list_my_referrals) & audit trigger ───────
 SELECT set_config('request.jwt.claims', '{"sub":"fa000000-0000-0000-0000-000000000004","role":"authenticated"}', true);

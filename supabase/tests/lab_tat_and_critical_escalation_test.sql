@@ -7,7 +7,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(14);
+SELECT plan(20);
 
 -- Fixtures (prefix 93...)
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -192,6 +192,12 @@ SELECT ok(
   '(8) ordering clinic doctor sees patient_name and critical_values in api_list_critical_results'
 );
 
+SELECT throws_ok(
+  $$SELECT public.api_record_critical_result_follow_up(
+    '93000000-0000-0000-0000-0000000000f1', current_setting('test.alert_id')::uuid, NULL, 'Attempt before acknowledgement')$$,
+  'P0001', 'critical_follow_up_changed', 'follow-up requires an acknowledged alert and matching receipt time'
+);
+
 -- (9) Short action_taken (< 10 chars) refused
 SELECT throws_ok(
   $$SELECT public.api_acknowledge_critical_result(current_setting('test.alert_id')::uuid, '93000000-0000-0000-0000-0000000000f1', 'noted')$$,
@@ -233,6 +239,29 @@ SELECT ok(
   ),
   '(11) duplicate api_acknowledge_critical_result returns already_acknowledged=true idempotently'
 );
+
+SELECT set_config('test.acked_at',
+  public.api_list_critical_follow_up_queue('93000000-0000-0000-0000-0000000000f1') #>> '{items,0,acknowledged_at}', true);
+SELECT is(
+  public.api_list_critical_follow_up_queue('93000000-0000-0000-0000-0000000000f1') #>> '{items,0,follow_up_recorded_at}',
+  NULL::text, 'acknowledgement does not record clinical follow-up'
+);
+SELECT is(public.api_record_critical_result_follow_up(
+  '93000000-0000-0000-0000-0000000000f1', current_setting('test.alert_id')::uuid, current_setting('test.acked_at')::timestamptz,
+  'Reviewed synthetic result and confirmed handover to the receiving team.') ->> 'recorded', 'true', 'ordering clinician records the action');
+SELECT is(public.api_record_critical_result_follow_up(
+  '93000000-0000-0000-0000-0000000000f1', current_setting('test.alert_id')::uuid, current_setting('test.acked_at')::timestamptz,
+  'Duplicate must never replace the signed-off action.') ->> 'already_recorded', 'true', 'replayed follow-up is idempotent');
+SELECT is(
+  public.api_list_critical_follow_up_queue('93000000-0000-0000-0000-0000000000f1') #>> '{items,0,follow_up_action}',
+  'Reviewed synthetic result and confirmed handover to the receiving team.', 'ordering clinician reads the original action'
+);
+SELECT set_config('request.jwt.claims', '{"sub":"93000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SELECT is(
+  public.api_list_critical_follow_up_queue('93000000-0000-0000-0000-0000000000f2') #>> '{items,0,follow_up_action}',
+  NULL::text, 'laboratory sees follow-up state without the clinical action text'
+);
+SELECT set_config('request.jwt.claims', '{"sub":"93000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 
 -- (12) TAT report computes accurate metrics (1 stat order, 75m TAT > 45m target -> breached) and contains ZERO patient PII
 SELECT ok(

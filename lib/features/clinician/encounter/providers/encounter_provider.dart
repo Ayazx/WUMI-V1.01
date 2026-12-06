@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -6,6 +7,7 @@ import '../../../../core/auth/supabase_provider.dart';
 import '../../../../core/auth/account_scope.dart';
 import '../data/encounter_draft_store.dart';
 import '../data/encounter_repository.dart';
+import '../domain/consultation_document.dart';
 import '../domain/encounter_draft.dart';
 import '../domain/standard_vitals.dart';
 
@@ -38,7 +40,10 @@ EncounterRepository encounterRepository(Ref ref) =>
 @Riverpod(keepAlive: true)
 EncounterDraftStore encounterDraftStore(Ref ref) {
   final auth = ref.watch(supabaseClientProvider).auth;
-  return EncounterDraftStore(ownerId: ref.watch(localAccountIdProvider), currentOwner: () => auth.currentUser?.id);
+  return EncounterDraftStore(
+    ownerId: ref.watch(localAccountIdProvider),
+    currentOwner: () => auth.currentUser?.id,
+  );
 }
 
 /// The immutable state of the encounter documentation form.
@@ -46,11 +51,20 @@ class EncounterFormState {
   const EncounterFormState({
     required this.draft,
     this.submitting = false,
+    this.loading = false,
+    this.loadFailed = false,
+    this.savingLocal = false,
+    this.localSaveFailed = false,
     this.actionError,
     this.restorable,
   });
 
   final EncounterDraft draft;
+
+  final bool loading;
+  final bool loadFailed;
+  final bool savingLocal;
+  final bool localSaveFailed;
 
   /// Pulses true while the finalize/addendum multi-step write is in flight.
   final bool submitting;
@@ -66,17 +80,24 @@ class EncounterFormState {
   EncounterFormState copyWith({
     EncounterDraft? draft,
     bool? submitting,
+    bool? loading,
+    bool? loadFailed,
+    bool? savingLocal,
+    bool? localSaveFailed,
     EncounterErrorKind? actionError,
     bool clearActionError = false,
     EncounterDraft? restorable,
     bool clearRestorable = false,
-  }) =>
-      EncounterFormState(
-        draft: draft ?? this.draft,
-        submitting: submitting ?? this.submitting,
-        actionError: clearActionError ? null : (actionError ?? this.actionError),
-        restorable: clearRestorable ? null : (restorable ?? this.restorable),
-      );
+  }) => EncounterFormState(
+    draft: draft ?? this.draft,
+    submitting: submitting ?? this.submitting,
+    loading: loading ?? this.loading,
+    loadFailed: loadFailed ?? this.loadFailed,
+    savingLocal: savingLocal ?? this.savingLocal,
+    localSaveFailed: localSaveFailed ?? this.localSaveFailed,
+    actionError: clearActionError ? null : (actionError ?? this.actionError),
+    restorable: clearRestorable ? null : (restorable ?? this.restorable),
+  );
 }
 
 /// Drives the encounter documentation form (ENC-02). Online-only (NO outbox
@@ -89,19 +110,27 @@ class EncounterFormState {
 class EncounterNotifier extends _$EncounterNotifier {
   late EncounterArgs _args;
   Timer? _saveTimer;
+  Future<void> Function()? _pendingAutosave;
+  Future<void> _autosaveInFlight = Future.value();
   static const Duration _debounce = Duration(milliseconds: 900);
 
   @override
   EncounterFormState build(EncounterArgs args) {
     _args = args;
     ref.watch(encounterDraftStoreProvider);
-    ref.onDispose(() => _saveTimer?.cancel());
+    ref.onDispose(() => unawaited(flushLocalDraft()));
     _loadBands();
     _restore();
     if (args.encounterId != null) {
-      _hydrateUpdatedAt(args.encounterId!);
+      unawaited(
+        Future<void>.microtask(() async {
+          if (!ref.mounted) return;
+          await _loadConsultation(args.encounterId!);
+        }),
+      );
     }
     return EncounterFormState(
+      loading: args.encounterId != null,
       draft: EncounterDraft(
         encounterId: args.encounterId,
         patientId: args.patientId,
@@ -113,7 +142,9 @@ class EncounterNotifier extends _$EncounterNotifier {
   }
 
   Future<String?> _safeFetchUpdatedAt(
-      EncounterRepository repo, String encounterId) async {
+    EncounterRepository repo,
+    String encounterId,
+  ) async {
     try {
       return await repo.fetchEncounterUpdatedAt(encounterId);
     } catch (_) {
@@ -121,26 +152,63 @@ class EncounterNotifier extends _$EncounterNotifier {
     }
   }
 
-  Future<void> _hydrateUpdatedAt(String encounterId) async {
-    final ts = await _safeFetchUpdatedAt(
-        ref.read(encounterRepositoryProvider), encounterId);
-    if (!ref.mounted || ts == null) return;
-    if (state.draft.updatedAt == null) {
-      state = state.copyWith(draft: state.draft.copyWith(updatedAt: ts));
+  Future<void> _loadConsultation(String encounterId) async {
+    try {
+      final snapshot = await ref
+          .read(encounterRepositoryProvider)
+          .readConsultation(
+            encounterId: encounterId,
+            organizationId: _args.organizationId,
+          );
+      if (!ref.mounted) return;
+      if (snapshot.patientId != _args.patientId) {
+        state = state.copyWith(loading: false, loadFailed: true);
+        return;
+      }
+      state = state.copyWith(
+        loading: false,
+        loadFailed: false,
+        clearActionError: true,
+        draft: EncounterDraft(
+          encounterId: encounterId,
+          patientId: _args.patientId,
+          organizationId: _args.organizationId,
+          patientName: _args.patientName,
+          classCode: snapshot.classCode,
+          reason: snapshot.reason,
+          note: snapshot.document == null ? snapshot.note : null,
+          assessment: snapshot.assessment,
+          consultation: snapshot.document,
+          lifecycle: switch (snapshot.status) {
+            'in-progress' => EncounterLifecycle.draft,
+            'amended' => EncounterLifecycle.amended,
+            _ => EncounterLifecycle.finalized,
+          },
+          vitals: state.draft.vitals,
+          updatedAt: snapshot.updatedAt,
+        ),
+      );
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(loading: false, loadFailed: true);
     }
   }
 
-  /// Refreshes the optimistic lock token after an [EncounterErrorKind.conflict].
+  /// Loads the saved note and version together. A conflicting draft remains in
+  /// the encrypted store and is not silently rebased over another clinician edit.
   Future<void> reloadVersion() async {
     final id = state.draft.encounterId;
-    if (id == null) return;
-    final ts =
-        await _safeFetchUpdatedAt(ref.read(encounterRepositoryProvider), id);
-    if (!ref.mounted || ts == null) return;
-    state = state.copyWith(
-      draft: state.draft.copyWith(updatedAt: ts),
-      clearActionError: true,
-    );
+    if (id == null || state.loading || state.submitting) return;
+    if (!state.loadFailed && state.actionError == EncounterErrorKind.conflict) {
+      await _cancelPendingSave();
+      if (!ref.mounted) return;
+      final local = state.draft;
+      await ref.read(encounterDraftStoreProvider).save(local);
+      if (!ref.mounted) return;
+      state = state.copyWith(restorable: local);
+    }
+    state = state.copyWith(loading: true, loadFailed: false);
+    await _loadConsultation(id);
   }
 
   /// Loads any saved local draft on open; if it has real content, offers it as a
@@ -150,7 +218,13 @@ class EncounterNotifier extends _$EncounterNotifier {
     final saved = await ref
         .read(encounterDraftStoreProvider)
         .load(_args.patientId, _args.encounterId);
-    if (!ref.mounted || saved == null || !_hasContent(saved)) return;
+    if (!ref.mounted ||
+        saved == null ||
+        saved.patientId != _args.patientId ||
+        saved.organizationId != _args.organizationId ||
+        !_hasContent(saved)) {
+      return;
+    }
     state = state.copyWith(restorable: saved);
   }
 
@@ -158,13 +232,26 @@ class EncounterNotifier extends _$EncounterNotifier {
       (d.reason?.trim().isNotEmpty ?? false) ||
       (d.note?.trim().isNotEmpty ?? false) ||
       (d.assessment?.trim().isNotEmpty ?? false) ||
+      (d.consultation?.fields.isNotEmpty ?? false) ||
       d.diagnoses.isNotEmpty ||
       d.vitals.any((v) => v.value != null);
 
   /// Applies the restorable draft to the form (the banner's Resume).
+  bool get canResumeRestore {
+    final saved = state.restorable;
+    if (saved == null ||
+        state.loading ||
+        state.loadFailed ||
+        state.draft.isReadOnly) {
+      return false;
+    }
+    return _args.encounterId == null ||
+        saved.updatedAt == state.draft.updatedAt;
+  }
+
   void resumeRestore() {
     final r = state.restorable;
-    if (r == null) return;
+    if (r == null || !canResumeRestore) return;
     state = state.copyWith(draft: r, clearRestorable: true);
   }
 
@@ -173,6 +260,7 @@ class EncounterNotifier extends _$EncounterNotifier {
     await ref
         .read(encounterDraftStoreProvider)
         .clear(_args.patientId, _args.encounterId);
+    if (!ref.mounted) return;
     state = state.copyWith(clearRestorable: true);
   }
 
@@ -181,19 +269,51 @@ class EncounterNotifier extends _$EncounterNotifier {
   void _scheduleSave() {
     _saveTimer?.cancel();
     final store = ref.read(encounterDraftStoreProvider);
-    _saveTimer = Timer(_debounce, () async {
-      if (!ref.mounted || !identical(store, ref.read(encounterDraftStoreProvider))) return;
-      final d = state.draft;
-      if (d.isReadOnly) return;
-      await store.save(d);
-    });
+    final draft = state.draft;
+    final entryEncounterId = _args.encounterId;
+    _pendingAutosave = () async {
+      final saved = draft.copyWith(lastSavedAt: DateTime.now());
+      try {
+        if (entryEncounterId == null && draft.encounterId != null) {
+          await store.saveFromNewEncounter(saved);
+        } else {
+          await store.save(saved);
+        }
+        if (ref.mounted && identical(state.draft, draft)) {
+          state = state.copyWith(draft: saved, savingLocal: false);
+        }
+      } catch (_) {
+        if (ref.mounted && identical(state.draft, draft)) {
+          state = state.copyWith(savingLocal: false, localSaveFailed: true);
+        }
+      }
+    };
+    _saveTimer = Timer(_debounce, () => unawaited(flushLocalDraft()));
+  }
+
+  /// Writes the latest pending draft immediately on backgrounding or navigation.
+  Future<void> flushLocalDraft() {
+    _saveTimer?.cancel();
+    final pending = _pendingAutosave;
+    _pendingAutosave = null;
+    if (pending != null) {
+      _autosaveInFlight = _autosaveInFlight.then((_) => pending());
+    }
+    return _autosaveInFlight;
+  }
+
+  Future<void> _cancelPendingSave() {
+    _saveTimer?.cancel();
+    _pendingAutosave = null;
+    return _autosaveInFlight;
   }
 
   /// Merges the non-PHI normal bands (reference_ranges) into the standard vitals
   /// so an entered value can surface the out-of-range chip.
   Future<void> _loadBands() async {
-    final bands =
-        await ref.read(encounterRepositoryProvider).loadReferenceRanges();
+    final bands = await ref
+        .read(encounterRepositoryProvider)
+        .loadReferenceRanges();
     if (!ref.mounted || bands.isEmpty) return;
     final merged = [
       for (final v in state.draft.vitals)
@@ -209,22 +329,31 @@ class EncounterNotifier extends _$EncounterNotifier {
 
   // ── Local edits (auto-saved to the encrypted local draft in Task 3) ─────────
 
-  void setClass(String classCode) => _touch((d) => d.copyWith(classCode: classCode));
+  void setClass(String classCode) =>
+      _touch((d) => d.copyWith(classCode: classCode));
   void setReason(String? v) => _touch((d) => d.copyWith(reason: v));
   void setNote(String? v) => _touch((d) => d.copyWith(note: v));
   void setAssessment(String? v) => _touch((d) => d.copyWith(assessment: v));
 
-  void addDiagnosis(EncounterDiagnosis dx) => _touch(
-      (d) => d.copyWith(diagnoses: [...d.diagnoses, dx]));
+  void setConsultation(ConsultationDocument document) =>
+      _touch((d) => d.copyWith(consultation: document));
 
-  void removeDiagnosis(int index) => _touch((d) => d.copyWith(
-      diagnoses: [...d.diagnoses]..removeAt(index)));
+  void addDiagnosis(EncounterDiagnosis dx) =>
+      _touch((d) => d.copyWith(diagnoses: [...d.diagnoses, dx]));
+
+  void removeDiagnosis(int index) =>
+      _touch((d) => d.copyWith(diagnoses: [...d.diagnoses]..removeAt(index)));
 
   void addVital(VitalEntry vital) =>
       _touch((d) => d.copyWith(vitals: [...d.vitals, vital]));
 
-  void removeVital(String loincCode) => _touch((d) => d.copyWith(
-      vitals: d.vitals.where((v) => v.loincCode != loincCode).toList()));
+  void removeVital(String loincCode) => _touch(
+    (d) => d.copyWith(
+      vitals: _withComputedBmi(
+        d.vitals.where((v) => v.loincCode != loincCode).toList(),
+      ),
+    ),
+  );
 
   /// Sets (or clears, when [value] is null) a vital's value; recomputes BMI when
   /// weight + height are both present (D4-17 "height→BMI").
@@ -243,13 +372,21 @@ class EncounterNotifier extends _$EncounterNotifier {
   List<VitalEntry> _withComputedBmi(List<VitalEntry> vitals) {
     final weight = _valueFor(vitals, StandardVitalCodes.weight);
     final heightCm = _valueFor(vitals, StandardVitalCodes.height);
-    if (weight == null || heightCm == null || heightCm <= 0) return vitals;
-    final heightM = heightCm / 100.0;
-    final bmi = (weight / (heightM * heightM));
+    final bmi =
+        weight != null &&
+            weight.isFinite &&
+            weight > 0 &&
+            heightCm != null &&
+            heightCm.isFinite &&
+            heightCm > 0
+        ? weight / ((heightCm / 100) * (heightCm / 100))
+        : null;
     return [
       for (final v in vitals)
         v.loincCode == StandardVitalCodes.bmi
-            ? v.copyWith(value: double.parse(bmi.toStringAsFixed(1)))
+            ? (bmi != null && bmi.isFinite
+                  ? v.copyWith(value: double.parse(bmi.toStringAsFixed(1)))
+                  : v.cleared())
             : v,
     ];
   }
@@ -262,9 +399,17 @@ class EncounterNotifier extends _$EncounterNotifier {
   }
 
   void _touch(EncounterDraft Function(EncounterDraft) mutate) {
-    if (state.draft.isReadOnly) return;
+    if (state.draft.isReadOnly ||
+        state.loading ||
+        state.loadFailed ||
+        state.submitting ||
+        state.restorable != null) {
+      return;
+    }
     state = state.copyWith(
-      draft: mutate(state.draft).copyWith(lastSavedAt: DateTime.now()),
+      draft: mutate(state.draft),
+      savingLocal: true,
+      localSaveFailed: false,
       clearActionError: true,
     );
     _scheduleSave();
@@ -275,11 +420,15 @@ class EncounterNotifier extends _$EncounterNotifier {
   /// Persists the whole encounter then finalizes it. Returns true on success.
   Future<bool> finalize() async {
     final s = state;
-    if (s.submitting || s.draft.isReadOnly) return false;
+    if (s.submitting || s.draft.isReadOnly || s.loading || s.loadFailed) {
+      return false;
+    }
     state = s.copyWith(submitting: true, clearActionError: true);
     final repo = ref.read(encounterRepositoryProvider);
     final d = s.draft;
     try {
+      final document = d.consultation;
+      if (document != null) return await _commitStructured(repo, d, document);
       final id = await repo.saveEncounter(
         patientId: d.patientId,
         organizationId: d.organizationId,
@@ -288,8 +437,6 @@ class EncounterNotifier extends _$EncounterNotifier {
         note: d.note,
         assessment: d.assessment,
         encounterId: d.encounterId,
-        // D4-35: thread the source-visit links (silent on a plain visit; the RPC
-        // COALESCEs on the UPDATE path so a re-save never clears them).
         partOfEncounterId: _args.partOfEncounterId,
         episodeOfCareId: _args.episodeOfCareId,
         expectedUpdatedAt: d.encounterId != null ? d.updatedAt : null,
@@ -332,7 +479,8 @@ class EncounterNotifier extends _$EncounterNotifier {
       }
       await repo.finalizeEncounter(encounterId: id);
       // Committed to the server — drop the local draft (and cancel a pending save).
-      _saveTimer?.cancel();
+      await _cancelPendingSave();
+      if (!ref.mounted) return true;
       await ref
           .read(encounterDraftStoreProvider)
           .clear(_args.patientId, _args.encounterId);
@@ -340,20 +488,89 @@ class EncounterNotifier extends _$EncounterNotifier {
       state = state.copyWith(
         submitting: false,
         draft: d.copyWith(
-            encounterId: id, lifecycle: EncounterLifecycle.finalized),
+          encounterId: id,
+          lifecycle: EncounterLifecycle.finalized,
+        ),
       );
       return true;
     } on EncounterException catch (e) {
       if (!ref.mounted) return false;
       state = state.copyWith(submitting: false, actionError: e.kind);
+      _scheduleSave();
       return false;
     }
+  }
+
+  Future<bool> _commitStructured(
+    EncounterRepository repo,
+    EncounterDraft draft,
+    ConsultationDocument document,
+  ) async {
+    await _cancelPendingSave();
+    if (!ref.mounted) return false;
+    final store = ref.read(encounterDraftStoreProvider);
+    final random = Random.secure();
+    final requestKey =
+        draft.submissionKey ??
+        List.generate(
+          16,
+          (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+        ).join();
+    final pending = draft.copyWith(submissionKey: requestKey);
+    state = state.copyWith(draft: pending);
+    // Persist the complete pending request before any server write so a crash
+    // and a lost response can be retried with the same key and content.
+    try {
+      if (_args.encounterId == null && pending.encounterId != null) {
+        await store.saveFromNewEncounter(pending);
+      } else {
+        await store.save(pending);
+      }
+    } catch (_) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          submitting: false,
+          actionError: EncounterErrorKind.generic,
+        );
+      }
+      return false;
+    }
+    if (!ref.mounted) return false;
+
+    final legacy = draft.note;
+    final committed = legacy == null || legacy.trim().isEmpty
+        ? document
+        : document.withField('legacy-note', 'Prior narrative note', legacy);
+    final id = await repo.commitConsultation(
+      draft: pending,
+      document: committed,
+      requestKey: requestKey,
+      partOfEncounterId: _args.partOfEncounterId,
+      episodeOfCareId: _args.episodeOfCareId,
+    );
+    if (!ref.mounted) return true;
+    state = state.copyWith(
+      submitting: false,
+      savingLocal: false,
+      localSaveFailed: false,
+      draft: pending.copyWith(
+        encounterId: id,
+        lifecycle: EncounterLifecycle.finalized,
+      ),
+    );
+    // A local keychain failure cannot turn a successful commit into a second
+    // signing attempt. Retrying this request is safe if the stale blob remains.
+    try {
+      await store.clear(_args.patientId, _args.encounterId);
+    } catch (_) {}
+    return true;
   }
 
   /// Discards the whole draft — cancels a pending save and wipes the local blob
   /// (the "Discard draft" destructive action; the screen then pops).
   Future<void> discardDraft() async {
-    _saveTimer?.cancel();
+    await _cancelPendingSave();
+    if (!ref.mounted) return;
     await ref
         .read(encounterDraftStoreProvider)
         .clear(_args.patientId, _args.encounterId);
@@ -366,7 +583,8 @@ class EncounterNotifier extends _$EncounterNotifier {
     if (s.submitting || id == null) return false;
     state = s.copyWith(submitting: true, clearActionError: true);
     try {
-      await ref.read(encounterRepositoryProvider)
+      await ref
+          .read(encounterRepositoryProvider)
           .addAddendum(encounterId: id, text: text);
       if (!ref.mounted) return true;
       state = state.copyWith(

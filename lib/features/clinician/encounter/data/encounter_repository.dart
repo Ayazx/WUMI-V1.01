@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/net/offline_detection.dart';
+import '../domain/consultation_document.dart';
+import '../domain/encounter_draft.dart';
 
 /// The distinct server/connectivity failure the encounter write flow can hit —
 /// the screen maps each to its own localized message (04-UI-SPEC §6): a finalized
@@ -34,6 +36,29 @@ class VitalBand {
   final String unit;
   final double? normalLow;
   final double? normalHigh;
+}
+
+/// Current authorized consultation snapshot used as the base of an edit.
+class ConsultationSnapshot {
+  const ConsultationSnapshot({
+    required this.patientId,
+    required this.updatedAt,
+    required this.classCode,
+    required this.status,
+    this.reason,
+    this.note,
+    this.assessment,
+    this.document,
+  });
+
+  final String patientId;
+  final String updatedAt;
+  final String classCode;
+  final String status;
+  final String? reason;
+  final String? note;
+  final String? assessment;
+  final ConsultationDocument? document;
 }
 
 /// Thin wrapper over the …0060 encounter write RPCs (ENC-02) — NO business logic,
@@ -70,22 +95,95 @@ class EncounterRepository {
     String? expectedUpdatedAt,
   }) async {
     return _guard(() async {
-      final id = await _supabase.rpc('api_save_encounter', params: {
-        'p_patient_id': patientId,
-        'p_organization_id': organizationId,
-        'p_class_code': classCode,
-        'p_reason': reason,
-        'p_note': note,
-        'p_assessment': assessment,
-        'p_encounter_id': encounterId,
-        'p_part_of_encounter_id': partOfEncounterId,
-        'p_episode_of_care_id': episodeOfCareId,
-        if (expectedUpdatedAt != null)
-          'p_expected_updated_at': expectedUpdatedAt,
-      });
+      final id = await _supabase.rpc(
+        'api_save_encounter',
+        params: {
+          'p_patient_id': patientId,
+          'p_organization_id': organizationId,
+          'p_class_code': classCode,
+          'p_reason': reason,
+          'p_note': note,
+          'p_assessment': assessment,
+          'p_encounter_id': encounterId,
+          'p_part_of_encounter_id': partOfEncounterId,
+          'p_episode_of_care_id': episodeOfCareId,
+          if (expectedUpdatedAt != null)
+            'p_expected_updated_at': expectedUpdatedAt,
+        },
+      );
       return id as String;
     });
   }
+
+  Future<ConsultationSnapshot> readConsultation({
+    required String encounterId,
+    required String organizationId,
+  }) => _guard(() async {
+    final result = await _supabase.rpc(
+      'api_read_consultation',
+      params: {
+        'p_encounter_id': encounterId,
+        'p_organization_id': organizationId,
+      },
+    );
+    final row = Map<String, dynamic>.from(result as Map);
+    final Object? document = row['stale'] == true ? null : row['document'];
+    return ConsultationSnapshot(
+      patientId: row['patient_id'] as String,
+      updatedAt: row['updated_at'] as String,
+      classCode: row['class_code'] as String,
+      status: row['status'] as String,
+      reason: row['reason'] as String?,
+      note: row['note'] as String?,
+      assessment: row['assessment'] as String?,
+      document: document == null
+          ? null
+          : ConsultationDocument.fromJson(
+              Map<String, dynamic>.from(document as Map),
+            ),
+    );
+  });
+
+  Future<String> commitConsultation({
+    required EncounterDraft draft,
+    required ConsultationDocument document,
+    required String requestKey,
+    String? partOfEncounterId,
+    String? episodeOfCareId,
+  }) => _guard(() async {
+    final result = await _supabase.rpc(
+      'api_commit_mobile_consultation',
+      params: {
+        'p_request_key': requestKey,
+        'p_patient_id': draft.patientId,
+        'p_organization_id': draft.organizationId,
+        'p_encounter_id': draft.encounterId,
+        'p_expected_updated_at': draft.updatedAt,
+        'p_reason': draft.reason,
+        'p_assessment': draft.assessment,
+        'p_document': document.toJson(),
+        'p_class_code': draft.classCode,
+        'p_part_of_encounter_id': partOfEncounterId,
+        'p_episode_of_care_id': episodeOfCareId,
+        'p_diagnoses': [
+          for (final diagnosis in draft.diagnoses)
+            {
+              'code_system': diagnosis.codeSystem,
+              'code_code': diagnosis.codeCode,
+              'display': diagnosis.display,
+              'note': diagnosis.isCoded
+                  ? diagnosis.note
+                  : (diagnosis.note ?? diagnosis.display),
+            },
+        ],
+        'p_vitals': [
+          for (final vital in draft.vitals)
+            if (vital.value != null) vital.toJson(),
+        ],
+      },
+    );
+    return result as String;
+  });
 
   /// Reads the current server `updated_at` for G-65 optimistic locking.
   Future<String?> fetchEncounterUpdatedAt(String encounterId) async {
@@ -112,14 +210,17 @@ class EncounterRepository {
     String? note,
   }) async {
     await _guard(() async {
-      await _supabase.rpc('api_add_encounter_diagnosis', params: {
-        'p_encounter_id': encounterId,
-        'p_system': system,
-        'p_code': code,
-        'p_display': display,
-        'p_rank': rank,
-        'p_note': note,
-      });
+      await _supabase.rpc(
+        'api_add_encounter_diagnosis',
+        params: {
+          'p_encounter_id': encounterId,
+          'p_system': system,
+          'p_code': code,
+          'p_display': display,
+          'p_rank': rank,
+          'p_note': note,
+        },
+      );
       return null;
     });
   }
@@ -135,16 +236,19 @@ class EncounterRepository {
     required String unit,
   }) async {
     await _guard(() async {
-      await _supabase.rpc('api_record_observation', params: {
-        'p_encounter_id': encounterId,
-        'p_code_system': codeSystem,
-        'p_code_code': codeCode,
-        'p_code_display': codeDisplay,
-        'p_value_quantity': value,
-        'p_value_unit': unit,
-        'p_effective_time': null,
-        'p_note': null,
-      });
+      await _supabase.rpc(
+        'api_record_observation',
+        params: {
+          'p_encounter_id': encounterId,
+          'p_code_system': codeSystem,
+          'p_code_code': codeCode,
+          'p_code_display': codeDisplay,
+          'p_value_quantity': value,
+          'p_value_unit': unit,
+          'p_effective_time': null,
+          'p_note': null,
+        },
+      );
       return null;
     });
   }
@@ -152,8 +256,10 @@ class EncounterRepository {
   /// Flips the encounter to `finished` (read-only).
   Future<void> finalizeEncounter({required String encounterId}) async {
     await _guard(() async {
-      await _supabase.rpc('api_finalize_encounter',
-          params: {'p_encounter_id': encounterId});
+      await _supabase.rpc(
+        'api_finalize_encounter',
+        params: {'p_encounter_id': encounterId},
+      );
       return null;
     });
   }
@@ -165,8 +271,10 @@ class EncounterRepository {
     required String text,
   }) async {
     await _guard(() async {
-      await _supabase.rpc('api_add_encounter_addendum',
-          params: {'p_encounter_id': encounterId, 'p_text': text});
+      await _supabase.rpc(
+        'api_add_encounter_addendum',
+        params: {'p_encounter_id': encounterId, 'p_text': text},
+      );
       return null;
     });
   }
@@ -176,9 +284,11 @@ class EncounterRepository {
   /// chip simply does not render — never a false positive).
   Future<Map<String, VitalBand>> loadReferenceRanges() async {
     try {
-      final rows = await _supabase
-          .from('reference_ranges')
-          .select('loinc_code, unit, normal_low, normal_high') as List<dynamic>;
+      final rows =
+          await _supabase
+                  .from('reference_ranges')
+                  .select('loinc_code, unit, normal_low, normal_high')
+              as List<dynamic>;
       final out = <String, VitalBand>{};
       for (final r in rows.cast<Map<String, dynamic>>()) {
         final code = r['loinc_code'] as String?;
@@ -203,7 +313,9 @@ class EncounterRepository {
     } on PostgrestException catch (e) {
       throw EncounterException(_kindFor(e.message));
     } catch (e) {
-      if (looksOffline(e)) throw const EncounterException(EncounterErrorKind.offline);
+      if (looksOffline(e)) {
+        throw const EncounterException(EncounterErrorKind.offline);
+      }
       rethrow;
     }
   }

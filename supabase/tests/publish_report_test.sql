@@ -32,7 +32,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(17);
+SELECT plan(33);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures. A bare auth.users insert fires the signup trigger → an ACTIVE user_coarse_roles row.
@@ -287,6 +287,143 @@ SELECT is(
       AND target_row_id = current_setting('wumi.r1')::uuid),
   1,
   '(17) G-25: the already-final second publish added no second Provenance row');
+
+
+-- Shared catalog and report-content regression checks.
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.panel_components
+   WHERE panel_system = 'http://loinc.org' AND panel_code = '58410-2'
+     AND required_for_structured_release),
+  8, 'Automated CBC requires the eight core LOINC measurements'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.panel_components
+   WHERE panel_system = 'http://loinc.org' AND panel_code = '57021-8'
+     AND required_for_structured_release),
+  10, 'Differential CBC requires the core measurements and two required differential values'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.panel_components
+   WHERE panel_system = 'http://loinc.org'
+     AND (panel_code, component_code, default_unit) IN (
+       ('4548-4','4548-4','%'), ('718-7','718-7','g/dL'), ('3016-3','3016-3','mIU/L')
+     )),
+  3, 'HbA1c, standalone hemoglobin and TSH have distinct one-analyte entries'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.panel_components
+   WHERE panel_code IN ('58410-2','57021-8') AND component_code = '21000-5'),
+  0, 'The new CBC mappings do not introduce the deprecated RDW-SD code'
+);
+
+-- Add both a valid result and an ancillary attachment to the formerly empty CBC.
+-- The attachment must not bypass CBC completeness for a structured draft.
+INSERT INTO public.attachments (patient_id, diagnostic_report_id, storage_path, status, title, mime)
+VALUES ('5b000000-0000-0000-0000-000000000001', current_setting('wumi.r3')::uuid,
+        '5b000000-0000-0000-0000-000000000001/'||current_setting('wumi.r3')||'/ancillary.pdf',
+        'current', 'Ancillary report', 'application/pdf');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"5a000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT public.api_upsert_result_observation(
+  '55000000-0000-0000-0000-0000000000a3', current_setting('wumi.r3')::uuid,
+  'http://loinc.org', '6690-2', 'Leukocytes',
+  p_value_quantity => 7.1, p_unit => '10*3/uL');
+SELECT throws_ok(
+  format('SELECT public.publish_report(%L, %L)', current_setting('wumi.r3'), 'CorrectHorse9!'),
+  'P0001', 'incomplete_lab_panel',
+  'A mixed CBC report with missing measurements cannot be released'
+);
+
+SELECT public.api_upsert_result_observation(
+  '55000000-0000-0000-0000-0000000000a3', current_setting('wumi.r3')::uuid,
+  component_system, component_code, component_code,
+  p_value_quantity => CASE component_code
+    WHEN '789-8' THEN 4.4 WHEN '718-7' THEN 13 WHEN '4544-3' THEN 39
+    WHEN '787-2' THEN 89 WHEN '785-6' THEN 29 WHEN '786-4' THEN 33 ELSE 250
+  END,
+  p_unit => default_unit
+)
+FROM public.panel_components
+WHERE panel_system = 'http://loinc.org' AND panel_code = '58410-2'
+  AND required_for_structured_release AND component_code <> '6690-2';
+
+SELECT is(
+  (public.publish_report(current_setting('wumi.r3')::uuid, 'CorrectHorse9!')->>'published')::boolean,
+  true, 'A complete structured CBC with valid units can be released'
+);
+SELECT throws_ok(
+  format(
+    'SELECT public.api_upsert_result_observation(%L, %L, %L, %L, p_value_quantity => 8.4, p_unit => %L)',
+    '55000000-0000-0000-0000-0000000000a3', current_setting('wumi.r3'),
+    'http://loinc.org', '6690-2', '10*3/uL'
+  ),
+  'P0001', 'report_changed', 'The draft RPC cannot overwrite a released observation'
+);
+SELECT throws_ok(
+  format(
+    'SELECT public.api_upsert_result_observation(%L, %L, %L, %L, p_value_quantity => 12.4, p_unit => %L)',
+    '55000000-0000-0000-0000-0000000000a3', current_setting('wumi.r3'),
+    'http://loinc.org', '788-0', '%'
+  ),
+  'P0001', 'report_changed', 'The draft RPC cannot append to a released report'
+);
+SELECT is(
+  jsonb_array_length(public.api_get_lab_report_content(current_setting('wumi.r3')::uuid)->'observations'),
+  8, 'The authorized report view contains the released measurements'
+);
+SELECT is(
+  jsonb_array_length(public.api_get_lab_report_content(current_setting('wumi.r3')::uuid)->'attachments'),
+  1, 'The projection excludes withdrawn files'
+);
+SELECT ok(
+  NOT ((public.api_get_lab_report_content(current_setting('wumi.r3')::uuid)->'attachments'->0) ? 'storage_path'),
+  'The attachment list contains no private storage paths'
+);
+
+RESET ROLE;
+-- Legacy reports may contain only a conclusion. Use the already published
+-- attachment-only fixture as a representative release with no structured data.
+UPDATE public.diagnostic_reports
+SET conclusion_cipher = authz.encrypt_phi('Verified narrative conclusion')
+WHERE id = current_setting('wumi.r2')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"5a000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT is(
+  public.api_get_lab_report_content(current_setting('wumi.r2')::uuid)->>'conclusion',
+  'Verified narrative conclusion', 'A current laboratory conclusion survives encrypted storage and projection'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"5a000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+SELECT throws_ok(
+  format('SELECT public.api_get_lab_report_content(%L)', current_setting('wumi.r3')),
+  'P0001', 'not_authorized', 'Another laboratory cannot read the report payload'
+);
+RESET ROLE;
+SELECT ok(
+  EXISTS (SELECT 1 FROM authz.audit_log
+          WHERE row_pk = current_setting('wumi.r3')::uuid
+            AND table_name = 'diagnostic_reports'
+            AND action = 'READ'
+            AND new_data->>'op' = 'lab_report_content'),
+  'Viewing the lab report payload writes an audit event'
+);
+
+SELECT ok(
+  NOT has_function_privilege('authenticated',
+       'authz.api_upsert_lab_result_unlocked_00237(uuid,uuid,text,text,text,text,numeric,text,boolean,integer,text,text,text,text,numeric,numeric,text,boolean,text,text)',
+       'EXECUTE'),
+  'Authenticated callers cannot bypass the locking draft wrapper'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',
+       'authz.api_upsert_lab_result_unlocked_00237(uuid,uuid,text,text,text,text,numeric,text,boolean,integer,text,text,text,text,numeric,numeric,text,boolean,text,text)',
+       'EXECUTE'),
+  'Anonymous callers cannot execute the private draft writer'
+);
 
 SELECT * FROM finish();
 

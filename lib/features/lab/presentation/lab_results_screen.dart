@@ -10,6 +10,7 @@ import '../../../core/widgets/status_pill.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/lab_results_list.dart';
 import '../providers/lab_results_provider.dart';
+import 'lab_published_report_screen.dart';
 
 /// The lab **Results tab** = "my work", status-filtered (LAB-03, D5-27; UI-SPEC
 /// Locked Composition ④). Every diagnostic_report THIS lab holds
@@ -173,7 +174,12 @@ class _ResultRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final colors = context.wumiColors;
     final dimens = context.wumiDimens;
-    final canResume = report.isDraft && report.serviceRequestId != null;
+    final canResume = const {'registered', 'partial', 'preliminary'}
+            .contains(report.status) &&
+        report.serviceRequestId != null;
+    final canOpen = report.statusGroup == LabReportStatusGroup.finalized &&
+        report.id.isNotEmpty && report.serviceRequestId != null;
+    final interactive = canResume || canOpen;
 
     // THE ANALYTE NAME OWNS THE FULL CARD WIDTH; the status chip and the Resume
     // affordance sit on a FOOTER line under it — the founder-approved
@@ -212,12 +218,12 @@ class _ResultRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _ReportStatusChip(group: report.statusGroup),
-              if (canResume)
+              if (interactive)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      l10n.labResultsResume,
+                      canResume ? l10n.labResultsResume : l10n.reportsOpen,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.w600,
@@ -238,17 +244,18 @@ class _ResultRow extends StatelessWidget {
 
     return Card(
       margin: EdgeInsetsDirectional.zero,
-      // `Clip.antiAlias` exists to clip the InkWell splash to the card's rounded
-      // corners — so it is set only where there IS an InkWell. A non-draft row
-      // has no detail route anywhere in the lab shell yet (DEFERRED: a read-only
-      // published-report view), and until it does, it should not carry an
-      // interactive card's clip behaviour on top of looking identical.
-      clipBehavior: canResume ? Clip.antiAlias : Clip.none,
-      child: canResume
+      clipBehavior: interactive ? Clip.antiAlias : Clip.none,
+      child: interactive
           ? InkWell(
-              onTap: () => context.push(
-                RouteNames.labResultEntryPath(report.serviceRequestId!),
-              ),
+              onTap: () {
+                if (canResume) {
+                  context.push(RouteNames.labResultEntryPath(report.serviceRequestId!));
+                } else {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LabPublishedReportScreen(report: report),
+                  ));
+                }
+              },
               child: row,
             )
           : row,
