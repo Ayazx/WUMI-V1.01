@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wumi_health/app.dart';
 
 /// Gate (master prompt §12): every wave-13 string has an Urdu translation, with
 /// the same placeholders, so no wave-13 screen falls back to English on an Urdu device.
@@ -9,6 +10,11 @@ void main() {
   final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync()) as Map<String, dynamic>;
   final ur = jsonDecode(File('lib/l10n/app_ur.arb').readAsStringSync()) as Map<String, dynamic>;
   final keys = en.keys.where((k) => k.startsWith('w13')).toList();
+
+  test('Urdu is held back from the advertised locales until the whole app is translated', () {
+    expect(kAppSupportedLocales.map((l) => l.languageCode), isNot(contains('ur')));
+    expect(kAppSupportedLocales.map((l) => l.languageCode), contains('en'));
+  });
 
   test('wave-13 keys exist', () => expect(keys.length, greaterThan(300)));
 

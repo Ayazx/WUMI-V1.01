@@ -181,7 +181,16 @@ class _WumiHealthAppState extends ConsumerState<WumiHealthApp> {
       // a null-assert crash at all 504 `AppLocalizations.of(context)!` sites on
       // any Urdu device. Re-add `Locale('ur')` in the SAME change that adds
       // `app_ur.arb`, never before. (DF-130)
-      supportedLocales: AppLocalizations.supportedLocales,
+      supportedLocales: kAppSupportedLocales,
     );
   }
 }
+
+/// The locales the app advertises. Urdu is held back (decision 2026-12-07):
+/// `app_ur.arb` covers only the Wave 13 strings, and an Urdu device would see
+/// those screens in Urdu and every older screen in English. Drop the filter
+/// once the whole app is translated and reviewed.
+final List<Locale> kAppSupportedLocales = [
+  for (final locale in AppLocalizations.supportedLocales)
+    if (locale.languageCode != 'ur') locale,
+];
