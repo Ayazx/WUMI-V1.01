@@ -1,7 +1,7 @@
 -- Wave 13 integration (migration …0268): cross-track joins between T1, T2 and T5.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(13);
+SELECT plan(14);
 
 -- ── Fixtures (synthetic) ─────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -57,6 +57,10 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
            WHERE n.nspname = 'public' AND p.proname LIKE 'api\_%' AND p.provolatile <> 'v'
              AND p.prosrc ~ 'authz\.rate_limit|INSERT INTO|UPDATE '), 0,
           'no STABLE or IMMUTABLE api_* function writes (PostgREST runs those read-only)');
+SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.proname LIKE 'api\_%'
+             AND p.prosrc ~* 'delete\s+from\s+[a-z_.]+\s*;'), 0,
+          'no api_* function runs a DELETE with no WHERE (pg-safeupdate refuses it over PostgREST)');
 
 -- ── 2. Clinician read of shared symptom summaries ────────────────────────────────────────────
 SELECT pg_temp.as_user('d2680000-0000-0000-0000-000000000002');

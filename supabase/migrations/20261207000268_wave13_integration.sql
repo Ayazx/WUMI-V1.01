@@ -11,6 +11,9 @@
 --      which writes. PostgREST runs STABLE functions in a read-only transaction, so every call over
 --      the API failed with 25006 ("cannot execute INSERT in a read-only transaction"). Found by the
 --      Playwright run on a real stack; pgTAP calls it in a read-write transaction and missed it.
+--   4. api_list_practitioner_verifications (T3, …0263) cleared its temp page with a bare
+--      `DELETE FROM _t3_page;`. Supabase loads pg-safeupdate for API connections, which refuses a
+--      DELETE with no WHERE (21000), so the super-admin queue never loaded. Same body, TRUNCATE.
 -- The wave-13 prelude ran once, in 261.
 
 CREATE OR REPLACE FUNCTION public.api_list_deferred_intakes(p_facility_id uuid, p_cursor text DEFAULT NULL, p_limit int DEFAULT 25)
@@ -143,3 +146,49 @@ BEGIN
 END $$;
 
 ALTER FUNCTION public.api_get_symptom_navigator_config(text) VOLATILE;
+
+CREATE OR REPLACE FUNCTION public.api_list_practitioner_verifications(
+  p_status text DEFAULT NULL, p_cursor text DEFAULT NULL, p_limit int DEFAULT 25)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_limit int := LEAST(GREATEST(COALESCE(p_limit, 25), 1), 100);
+  v_after_ts timestamptz; v_after_id uuid;
+  v_items jsonb; v_last record; v_count int;
+BEGIN
+  PERFORM authz.rate_limit('practitioner_verification_read', 600, 3600);
+  PERFORM authz.require_practitioner_reviewer();
+  IF p_status IS NOT NULL AND p_status NOT IN
+     ('open', 'submitted', 'in_review', 'needs_info', 'approved', 'rejected', 'suspended', 'expired') THEN
+    RAISE EXCEPTION 'invalid_argument' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_cursor IS NOT NULL THEN
+    BEGIN
+      v_after_ts := split_part(p_cursor, '|', 1)::timestamptz;
+      v_after_id := split_part(p_cursor, '|', 2)::uuid;
+    EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'invalid_argument' USING ERRCODE = 'P0001';
+    END;
+  END IF;
+
+  CREATE TEMP TABLE IF NOT EXISTS _t3_page (id uuid, submitted_at timestamptz, item jsonb, ord int) ON COMMIT DROP;
+  TRUNCATE _t3_page;  -- wave13:integration: pg-safeupdate refuses a DELETE with no WHERE over PostgREST
+  INSERT INTO _t3_page
+  SELECT q.id, q.submitted_at, jsonb_build_object(
+           'id', q.id, 'submitted_at', q.submitted_at, 'practice_type', q.practice_type,
+           'name_on_register', q.name_on_register, 'pmdc_registration_no', q.pmdc_registration_no,
+           'specialty_codes', to_jsonb(q.specialty_codes), 'status', q.status,
+           'age_hours', floor(extract(epoch FROM now() - q.submitted_at) / 3600)::int,
+           'awaiting_second_approval', q.first_approval_by IS NOT NULL AND q.status = 'in_review'),
+         row_number() OVER (ORDER BY q.submitted_at, q.id)::int
+  FROM authz.practitioner_verification_requests q
+  WHERE (CASE WHEN p_status IS NULL OR p_status = 'open' THEN q.status IN ('submitted', 'in_review', 'needs_info')
+              ELSE q.status = p_status END)
+    AND (v_after_ts IS NULL OR (q.submitted_at, q.id) > (v_after_ts, v_after_id))
+  ORDER BY q.submitted_at, q.id
+  LIMIT v_limit + 1;
+
+  SELECT count(*) INTO v_count FROM _t3_page;
+  SELECT COALESCE(jsonb_agg(item ORDER BY ord), '[]'::jsonb) INTO v_items FROM _t3_page WHERE ord <= v_limit;
+  SELECT * INTO v_last FROM _t3_page WHERE ord = v_limit;
+  RETURN jsonb_build_object('items', v_items,
+    'next_cursor', CASE WHEN v_count > v_limit THEN v_last.submitted_at::text || '|' || v_last.id::text END);
+END $$;
