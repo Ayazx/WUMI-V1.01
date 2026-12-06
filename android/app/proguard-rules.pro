@@ -21,3 +21,6 @@
   public static int d(...);
   public static int i(...);
 }
+
+# Flutter optional Play Store deferred components (not bundled in standard APK)
+-dontwarn com.google.android.play.core.**
