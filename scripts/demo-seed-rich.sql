@@ -16,6 +16,9 @@
 
 BEGIN;
 
+-- Serialize full rich-seed runs, including stock movement posting.
+DO $$ BEGIN PERFORM pg_advisory_xact_lock(256, 11); END $$;
+
 DO $$
 DECLARE
   -- Seeded facility & user UUIDs (from supabase/seed.sql)
@@ -1247,6 +1250,355 @@ BEGIN
     END IF;
   END;
 
+END $$;
+
+
+-- ── 19. Wave 10 workstations (synthetic teaching records) ────────────────────
+CREATE OR REPLACE FUNCTION pg_temp.wave10_demo_id(label text)
+RETURNS uuid LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT md5('wumi:demo:wave10:' || label)::uuid
+$$;
+
+DO $$
+DECLARE
+  demo_org constant uuid := pg_temp.wave10_demo_id('hospital-operator');
+  hospital constant uuid := pg_temp.wave10_demo_id('hospital');
+  clinic constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  lab constant uuid := '00000000-0000-0000-0000-0000000000fa';
+  pharmacy constant uuid := '00000000-0000-0000-0000-0000000000fb';
+  doctor constant uuid := 'd0000000-0000-0000-0000-000000000002';
+  nurse constant uuid := 'd0000000-0000-0000-0000-000000000003';
+  lab_tech constant uuid := 'd0000000-0000-0000-0000-000000000004';
+  lab_admin constant uuid := 'd0000000-0000-0000-0000-000000000005';
+  pharmacist constant uuid := 'd0000000-0000-0000-0000-000000000006';
+  clinic_admin constant uuid := 'd0000000-0000-0000-0000-000000000007';
+  hospital_admin constant uuid := 'd0000000-0000-0000-0000-000000000008';
+  training_nurse constant uuid := pg_temp.wave10_demo_id('nurse-evening');
+  inpatient constant uuid := 'de000000-0000-4000-8000-000000000101';
+  airway_case constant uuid := 'de000000-0000-4000-8000-000000000102';
+  stable_case constant uuid := 'de000000-0000-4000-8000-000000000103';
+  episode constant uuid := pg_temp.wave10_demo_id('ward-episode');
+  stay constant uuid := pg_temp.wave10_demo_id('ward-stay');
+  ward_encounter constant uuid := pg_temp.wave10_demo_id('ward-encounter');
+  ward_order constant uuid := pg_temp.wave10_demo_id('ward-order');
+  lab_order constant uuid := pg_temp.wave10_demo_id('lab-cbc-open');
+  complete_order constant uuid := pg_temp.wave10_demo_id('lab-cbc-completed');
+  lab_report constant uuid := pg_temp.wave10_demo_id('lab-cbc-report');
+  lab_observation constant uuid := pg_temp.wave10_demo_id('lab-cbc-hemoglobin');
+  release_id constant uuid := pg_temp.wave10_demo_id('training-product-release');
+  slot_done constant uuid := pg_temp.wave10_demo_id('mar-given-slot');
+  slot_due constant uuid := pg_temp.wave10_demo_id('mar-due-slot');
+  slot_held constant uuid := pg_temp.wave10_demo_id('mar-held-slot');
+  seeded_at timestamptz;
+  created_training_nurse uuid;
+  fixture record;
+BEGIN
+  -- The baseline shared demo accounts are required. Never adopt an arbitrary
+  -- tenant or user with a similar name.
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id=doctor AND email='doctor@wumihealth.dev')
+     OR NOT EXISTS (SELECT 1 FROM auth.users WHERE id=pharmacist AND email='pharmacist@wumihealth.dev')
+     OR NOT EXISTS (SELECT 1 FROM public.facilities WHERE id=lab AND type='lab')
+     OR NOT EXISTS (SELECT 1 FROM public.facilities WHERE id=pharmacy AND type='pharmacy') THEN
+    RAISE EXCEPTION 'wave_10_demo_requires_the_base_demo_seed';
+  END IF;
+
+  INSERT INTO public.organizations(id,name,legal_registration_no,country_code,city,verification_status,verified_by,verified_at)
+  VALUES (demo_org,'Wumi Demo Training Hospital','WUMI-DEMO-W10-HOSPITAL','PK','Lahore','verified',hospital_admin,now())
+  ON CONFLICT (id) DO NOTHING;
+  SELECT date_trunc('minute',created_at) INTO STRICT seeded_at
+  FROM public.organizations WHERE id=demo_org AND legal_registration_no='WUMI-DEMO-W10-HOSPITAL';
+
+  INSERT INTO public.facilities(id,name,type,status,organization_id,timezone)
+  VALUES (hospital,'Wumi Demo Training Hospital','hospital','active',demo_org,'Asia/Karachi')
+  ON CONFLICT (id) DO NOTHING;
+
+  -- A distinct outgoing shift participant with no password or login identity.
+  -- The existing nurse demo login receives its pending handover.
+  INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,banned_until)
+  VALUES ('00000000-0000-0000-0000-000000000000',training_nurse,'authenticated','authenticated',
+    'nurse.shift.record@wumihealth.dev','{"display_name":"Demo Night Shift Nurse"}','infinity')
+  ON CONFLICT (id) DO NOTHING
+  RETURNING id INTO created_training_nurse;
+  IF created_training_nurse IS NOT NULL THEN
+    UPDATE authz.user_coarse_roles SET role='nurse',status='active' WHERE user_id=created_training_nurse;
+  END IF;
+
+  INSERT INTO public.facility_memberships(id,user_id,facility_id,role)
+  VALUES
+    (pg_temp.wave10_demo_id('member-doctor'),doctor,hospital,'doctor'),
+    (pg_temp.wave10_demo_id('member-nurse'),nurse,hospital,'nurse'),
+    (pg_temp.wave10_demo_id('member-training-nurse'),training_nurse,hospital,'nurse'),
+    (pg_temp.wave10_demo_id('member-hospital-admin'),hospital_admin,hospital,'hospital_admin')
+  ON CONFLICT DO NOTHING;
+
+  INSERT INTO authz.user_permission_overrides(id,user_id,permission,effect,facility_id)
+  SELECT pg_temp.wave10_demo_id('grant:'||actor::text||':'||permission),actor,permission,'grant',hospital
+  FROM (VALUES
+    (doctor,'ed.triage.write'),(doctor,'inpatient.operate'),
+    (doctor,'inpatient.mar.administer'),(doctor,'inpatient.transfer.external'),
+    (nurse,'inpatient.mar.administer'),(nurse,'inpatient.handover.sign'),
+    (training_nurse,'inpatient.handover.sign')
+  ) grants(actor,permission)
+  ON CONFLICT DO NOTHING;
+
+  -- ED episodes use canonical visits for verified identities and no patient or
+  -- encounter link for the emergency alias. The ward stays tied to its own visit.
+  INSERT INTO public.episode_of_care(id,patient_id,organization_id,status,type_code,type_display,title,period_start)
+  VALUES (episode,inpatient,hospital,'active','inpatient','Inpatient','Synthetic medical ward admission',seeded_at-interval '10 hours')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.encounters(id,patient_id,organization_id,status,class_code,period_start,recorded_by,part_of_encounter_id,episode_of_care_id)
+  VALUES
+    (pg_temp.wave10_demo_id('ed-canonical-admission'),inpatient,hospital,'in-progress','EMER',seeded_at-interval '11 hours',doctor,NULL,NULL),
+    (pg_temp.wave10_demo_id('ed-canonical-esi2'),airway_case,hospital,'in-progress','EMER',seeded_at-interval '20 minutes',doctor,NULL,NULL),
+    (pg_temp.wave10_demo_id('ed-canonical-esi4'),stable_case,hospital,'in-progress','EMER',seeded_at-interval '45 minutes',doctor,NULL,NULL),
+    (ward_encounter,inpatient,hospital,'in-progress','IMP',seeded_at-interval '10 hours',doctor,
+      pg_temp.wave10_demo_id('ed-canonical-admission'),episode)
+  ON CONFLICT (id) DO NOTHING;
+
+  FOR fixture IN SELECT * FROM (VALUES
+    (2,airway_case,pg_temp.wave10_demo_id('ed-canonical-esi2'),'in_bay',NULL,
+      'Synthetic case: worsening breathlessness with wheeze',
+      '{"heart_rate_bpm":116,"respiratory_rate_bpm":28,"spo2_percent":92,"systolic_mmhg":128,"diastolic_mmhg":78}'::jsonb,20),
+    (3,NULL,NULL,'waiting','Demo temporary ED identity 03',
+      'Synthetic case: vomiting and dizziness after reduced intake',
+      '{"heart_rate_bpm":101,"respiratory_rate_bpm":18,"spo2_percent":98,"systolic_mmhg":112,"diastolic_mmhg":70}'::jsonb,32),
+    (4,stable_case,pg_temp.wave10_demo_id('ed-canonical-esi4'),'waiting',NULL,
+      'Synthetic case: ankle pain after twisting injury',
+      '{"heart_rate_bpm":84,"respiratory_rate_bpm":16,"spo2_percent":99,"systolic_mmhg":122,"diastolic_mmhg":76}'::jsonb,45)
+  ) cases(acuity,pid,encounter,disposition,alias,complaint,vitals,minutes) LOOP
+    INSERT INTO authz.ed_triage_episodes(id,facility_id,patient_id,encounter_id,temp_alias,acuity_level,
+      chief_complaint_cipher,vitals_snapshot,identity_status,disposition,escalated_at,created_at,request_id)
+    VALUES (pg_temp.wave10_demo_id('ed-case-'||fixture.acuity),hospital,fixture.pid,fixture.encounter,
+      CASE WHEN fixture.alias IS NOT NULL THEN authz.encrypt_phi_bound(fixture.alias,'ed_alias:'||pg_temp.wave10_demo_id('ed-case-'||fixture.acuity)) END,
+      fixture.acuity,authz.encrypt_phi_bound(fixture.complaint,'ed_complaint:'||pg_temp.wave10_demo_id('ed-case-'||fixture.acuity)),
+      fixture.vitals,CASE WHEN fixture.pid IS NULL THEN 'unverified_emergency' ELSE 'verified' END,fixture.disposition,
+      CASE WHEN fixture.acuity=2 THEN seeded_at-interval '20 minutes' END,
+      seeded_at-make_interval(mins=>fixture.minutes),pg_temp.wave10_demo_id('ed-request-'||fixture.acuity))
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+  INSERT INTO public.notifications(id,recipient_uid,kind,resource_type,resource_id,title,created_at)
+  VALUES (pg_temp.wave10_demo_id('urgent-notification'),doctor,'ed_urgent_triage','ed_triage_episode',
+    pg_temp.wave10_demo_id('ed-case-2'),'Urgent ED triage requires review',seeded_at-interval '20 minutes')
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO authz.inpatient_escalations(id,facility_id,ed_id,trigger_type,concern_cipher,specialty_cipher,
+    fallback_protocol,transfer_status,created_by,created_at,updated_at)
+  VALUES (pg_temp.wave10_demo_id('transfer-fallback'),hospital,pg_temp.wave10_demo_id('ed-case-2'),'clinician_concern',
+    authz.encrypt_phi_bound('Synthetic case: escalation for worsening respiratory symptoms.','hospital_escalation:'||pg_temp.wave10_demo_id('transfer-fallback')||':concern'),
+    authz.encrypt_phi_bound('Respiratory medicine','hospital_escalation:'||pg_temp.wave10_demo_id('transfer-fallback')||':specialty'),
+    authz.encrypt_phi_bound('Demo fallback: continue monitored care and contact the duty clinician for reassessment.','hospital_escalation:'||pg_temp.wave10_demo_id('transfer-fallback')||':fallback'),
+    'no_service_available',doctor,seeded_at-interval '15 minutes',seeded_at-interval '12 minutes')
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO authz.inpatient_beds(id,facility_id,ward,label,active)
+  VALUES
+    (pg_temp.wave10_demo_id('bed-a'),hospital,'Medicine','M-01',true),
+    (pg_temp.wave10_demo_id('bed-b'),hospital,'Medicine','M-02',true),
+    (pg_temp.wave10_demo_id('bed-c'),hospital,'Medicine','M-03',false)
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.inpatient_stays(id,facility_id,patient_id,encounter_id,episode_id,bed_id,admitted_at)
+  VALUES (stay,hospital,inpatient,ward_encounter,episode,pg_temp.wave10_demo_id('bed-a'),seeded_at-interval '10 hours')
+  ON CONFLICT DO NOTHING;
+
+  INSERT INTO public.medication_requests(id,patient_id,organization_id,encounter_id,episode_of_care_id,
+    status,intent,medication_code_display,dose_quantity,dose_unit,route,frequency,authored_on)
+  VALUES (ward_order,inpatient,hospital,ward_encounter,episode,'active','order',
+    'Paracetamol 500 mg tablet (synthetic order)',500,'mg','oral','Every six hours as prescribed',seeded_at-interval '9 hours')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO authz.inpatient_mar_slots(id,stay_id,medication_request_id,scheduled_for,dose_quantity,dose_unit,route,product,scheduled_by)
+  VALUES
+    (slot_done,stay,ward_order,seeded_at-interval '8 hours',500,'mg','oral','Paracetamol 500 mg tablet (synthetic order)',doctor),
+    (slot_held,stay,ward_order,seeded_at-interval '2 hours',500,'mg','oral','Paracetamol 500 mg tablet (synthetic order)',doctor),
+    (slot_due,stay,ward_order,seeded_at+interval '4 hours',500,'mg','oral','Paracetamol 500 mg tablet (synthetic order)',doctor)
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.inpatient_mar_administrations(id,slot_id,stay_id,medication_request_id,scheduled_for,outcome,
+    patient_identity_verified,product_verified,dose_verified,route_verified,time_verified,dose_given,dose_unit,route_given,
+    reason_cipher,administered_by,administered_at,request_id)
+  VALUES
+    (pg_temp.wave10_demo_id('mar-given'),slot_done,stay,ward_order,seeded_at-interval '8 hours','administered',
+      true,true,true,true,true,500,'mg','oral',NULL,nurse,seeded_at-interval '7 hours 57 minutes',pg_temp.wave10_demo_id('mar-given-request')),
+    (pg_temp.wave10_demo_id('mar-held'),slot_held,stay,ward_order,seeded_at-interval '2 hours','held',
+      true,false,false,false,true,NULL,NULL,NULL,
+      authz.encrypt_phi_bound('Synthetic training note: patient was temporarily fasting; prescriber informed.','mar_reason:'||pg_temp.wave10_demo_id('mar-held')),
+      nurse,seeded_at-interval '2 hours',pg_temp.wave10_demo_id('mar-held-request'))
+  ON CONFLICT DO NOTHING;
+
+  INSERT INTO authz.inpatient_shift_handovers(id,facility_id,stay_id,shift_label,sbar_cipher,
+    outgoing_nurse_id,outgoing_signed_at,incoming_nurse_id,incoming_acknowledged_at,status)
+  VALUES
+    (pg_temp.wave10_demo_id('handover-pending'),hospital,stay,
+      authz.encrypt_phi_bound('Demo night to morning handover','shift_label:'||pg_temp.wave10_demo_id('handover-pending')),
+      authz.encrypt_phi_bound(jsonb_build_object('situation','Synthetic patient remains on the medicine ward under observation.',
+        'background','Admitted overnight with dehydration after poor oral intake.',
+        'assessment','Oral intake improving. An earlier scheduled dose was held while fasting.',
+        'recommendation','Review intake and symptoms with the ward clinician on rounds.',
+        'open_actions','Incoming nurse to reassess comfort and document the next dose outcome.')::text,
+        'shift_sbar:'||pg_temp.wave10_demo_id('handover-pending')),
+      training_nurse,seeded_at-interval '35 minutes',nurse,NULL,'pending_ack'),
+    (pg_temp.wave10_demo_id('handover-acknowledged'),hospital,stay,
+      authz.encrypt_phi_bound('Demo evening to night handover','shift_label:'||pg_temp.wave10_demo_id('handover-acknowledged')),
+      authz.encrypt_phi_bound(jsonb_build_object('situation','Synthetic patient transferred from ED to medicine.',
+        'background','Intake reduced before presentation.',
+        'assessment','Initial ward observations recorded and reviewed.',
+        'recommendation','Continue the documented observation plan.',
+        'open_actions','Review fluid intake at the next observation round.')::text,
+        'shift_sbar:'||pg_temp.wave10_demo_id('handover-acknowledged')),
+      nurse,seeded_at-interval '8 hours',training_nurse,seeded_at-interval '7 hours 50 minutes','acknowledged')
+  ON CONFLICT DO NOTHING;
+
+  -- Training products are historical synthetic stock fixtures. This withdrawn
+  -- training release cannot be selected as a current national formulary.
+  INSERT INTO authz.medication_catalog_releases(id,country_code,authority,source_url,source_version,verified_by,verified_at,valid_until,withdrawn_at)
+  VALUES (release_id,'XZ','Wumi synthetic training fixture','https://wumi-training.invalid/catalog','W10-SYNTHETIC',
+    pharmacist,seeded_at-interval '9 days',seeded_at+interval '1 year',seeded_at)
+  ON CONFLICT (id) DO NOTHING;
+  FOR fixture IN SELECT * FROM (VALUES
+    ('paracetamol','PARA-650','Paracetamol','650 mg','tablet','PK-DEMO-PA-2401',120,210),
+    ('amoxicillin','AMOX-250','Amoxicillin','250 mg','capsule','PK-DEMO-AM-1802',60,145),
+    ('omeprazole','OMEP-20','Omeprazole','20 mg','capsule','PK-DEMO-OM-3024',96,85),
+    ('recall','PARA-650','Paracetamol','650 mg','tablet','PK-DEMO-PA-2402',24,120)
+  ) lots(item,code,generic,strength,form,lot_number,quantity,expires_days) LOOP
+    INSERT INTO authz.medication_catalog_products(id,release_id,registration_id,generic_name,manufacturer,strength,dosage_form,route,formulary_code)
+    VALUES (pg_temp.wave10_demo_id('product-'||fixture.code),release_id,'SYNTHETIC-'||fixture.code,
+      fixture.generic,'Synthetic Training Manufacturer',fixture.strength,fixture.form,'oral',fixture.code)
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO authz.pharmacy_inventory_lots(id,facility_id,catalog_product_id,formulary_code,lot_number,
+      expiry_date,unit,supplier_ref,received_by,received_at,request_id,request_digest)
+    VALUES (pg_temp.wave10_demo_id('lot-'||fixture.item),pharmacy,pg_temp.wave10_demo_id('product-'||fixture.code),
+      fixture.code,fixture.lot_number,(seeded_at AT TIME ZONE 'Asia/Karachi')::date+fixture.expires_days,fixture.form,
+      'DEMO-SUPPLY-W10',pharmacist,seeded_at-interval '4 days',pg_temp.wave10_demo_id('lot-request-'||fixture.item),
+      encode(sha256(convert_to('wave10:lot:'||fixture.item,'UTF8')),'hex'))
+    ON CONFLICT DO NOTHING;
+
+    -- A BEFORE INSERT trigger posts the balance before conflict resolution.
+    -- Skip existing movements before issuing INSERT, under the seed lock.
+    IF NOT EXISTS (SELECT 1 FROM authz.pharmacy_inventory_movements WHERE id=pg_temp.wave10_demo_id('receipt-'||fixture.item)) THEN
+      INSERT INTO authz.pharmacy_inventory_movements(id,facility_id,lot_id,kind,quantity_delta,actor_uid,created_at,request_id)
+      VALUES (pg_temp.wave10_demo_id('receipt-'||fixture.item),pharmacy,pg_temp.wave10_demo_id('lot-'||fixture.item),
+        'receive',fixture.quantity,pharmacist,seeded_at-interval '4 days',pg_temp.wave10_demo_id('receipt-key-'||fixture.item))
+      ON CONFLICT DO NOTHING;
+    END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM authz.pharmacy_inventory_movements WHERE id=pg_temp.wave10_demo_id('recall-ledger')) THEN
+    UPDATE authz.pharmacy_inventory_lots SET status='quarantined_recall',recall_reference='SYNTHETIC-RECALL-W10-01'
+      WHERE id=pg_temp.wave10_demo_id('lot-recall') AND status='available';
+    INSERT INTO authz.pharmacy_inventory_movements(id,facility_id,lot_id,kind,quantity_delta,actor_uid,created_at,request_id)
+    VALUES (pg_temp.wave10_demo_id('recall-ledger'),pharmacy,pg_temp.wave10_demo_id('lot-recall'),
+      'recall_quarantine',0,pharmacist,seeded_at-interval '18 hours',pg_temp.wave10_demo_id('recall-key'))
+    ON CONFLICT DO NOTHING;
+  END IF;
+
+  INSERT INTO public.medication_requests(id,patient_id,organization_id,encounter_id,status,intent,medication_code_display,
+    dose_quantity,dose_unit,route,frequency,accepted_by,accepted_by_org,accepted_at,dispense_quantity,authored_on)
+  VALUES (pg_temp.wave10_demo_id('pharmacy-unowned-rx'),stable_case,hospital,pg_temp.wave10_demo_id('ed-canonical-esi4'),
+    'active','order','Paracetamol 650 mg tablet (synthetic discharge prescription)',650,'mg','oral','As prescribed',
+    NULL,pharmacy,NULL,6,seeded_at-interval '90 minutes')
+  ON CONFLICT (id) DO NOTHING;
+
+  -- Synthetic policy is a proposal for a training-only specimen code.
+  INSERT INTO authz.lab_analyzer_policies(id,facility_id,loinc_code,analyzer_name,method_name,specimen_type,unit,age_group,sex_scope,
+    ref_low,ref_high,decision_limit_note,proposed_by,proposed_at,effective_from,request_id,request_digest)
+  VALUES (pg_temp.wave10_demo_id('lab-policy'),lab,'718-7','Synthetic demo analyzer','Training photometry',
+    'demo_edta_whole_blood','g/dL','adult','all',12,16,'Synthetic example interval. No clinical thresholds are approved.',
+    lab_tech,seeded_at-interval '2 days',seeded_at,pg_temp.wave10_demo_id('lab-policy-key'),
+    encode(sha256(convert_to('wave10:lab-policy','UTF8')),'hex'))
+  ON CONFLICT DO NOTHING;
+
+  INSERT INTO public.service_requests(id,patient_id,organization_id,encounter_id,status,intent,code_system,code_code,code_display,
+    authored_on,priority,fulfillment_actor,accepted_by,accepted_by_org,accepted_at,visibility_scope)
+  VALUES
+    (lab_order,airway_case,hospital,pg_temp.wave10_demo_id('ed-canonical-esi2'),'active','order','http://loinc.org','58410-2',
+      'CBC by automated count (synthetic training order)',seeded_at-interval '2 hours','routine','lab',
+      lab_tech,lab,seeded_at-interval '100 minutes','global'),
+    (complete_order,inpatient,hospital,ward_encounter,'completed','order','http://loinc.org','718-7',
+      'Hemoglobin (synthetic training order)',seeded_at-interval '7 hours','routine','lab',
+      lab_tech,lab,seeded_at-interval '6 hours','global')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.diagnostic_reports(id,patient_id,organization_id,service_request_id,status,
+    code_system,code_code,code_display,specimen_type,collected_at,issued_at)
+  VALUES (lab_report,inpatient,lab,complete_order,'amended','http://loinc.org','718-7',
+    'Hemoglobin (synthetic training report)','demo_edta_whole_blood',seeded_at-interval '6 hours',seeded_at-interval '4 hours')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.observations(id,patient_id,organization_id,encounter_id,service_request_id,diagnostic_report_id,status,
+    code_system,code_code,code_display,value_type,value_quantity,value_unit,effective_time)
+  VALUES (lab_observation,inpatient,lab,ward_encounter,complete_order,lab_report,'amended',
+    'http://loinc.org','718-7','Hemoglobin (synthetic value)','quantity',13.4,'g/dL',seeded_at-interval '6 hours')
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO authz.lab_specimens(id,facility_id,service_request_id,accession_barcode,specimen_type,collected_at,status,
+    rejection_reason,rejection_note_cipher,rejected_by,rejected_at,replaces_specimen_id,
+    accessioned_by,accessioned_at,completed_at,request_id,request_digest)
+  VALUES
+    (pg_temp.wave10_demo_id('specimen-clotted'),lab,lab_order,'DEMO-W10-CBC-001','demo_edta_whole_blood',seeded_at-interval '95 minutes',
+      'recollect_requested','clotted',
+      authz.encrypt_phi_bound('Synthetic specimen with a visible clot; recollection requested.','lab_specimens:'||pg_temp.wave10_demo_id('specimen-clotted')),
+      lab_tech,seeded_at-interval '75 minutes',NULL,lab_tech,seeded_at-interval '90 minutes',NULL,
+      pg_temp.wave10_demo_id('specimen-clotted-key'),encode(sha256(convert_to('wave10:specimen-clotted','UTF8')),'hex'))
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.lab_specimens(id,facility_id,service_request_id,accession_barcode,specimen_type,collected_at,status,
+    replaces_specimen_id,accessioned_by,accessioned_at,completed_at,request_id,request_digest)
+  VALUES
+    (pg_temp.wave10_demo_id('specimen-recollected'),lab,lab_order,'DEMO-W10-CBC-002','demo_edta_whole_blood',seeded_at-interval '45 minutes',
+      'accessioned',pg_temp.wave10_demo_id('specimen-clotted'),lab_tech,seeded_at-interval '35 minutes',NULL,
+      pg_temp.wave10_demo_id('specimen-recollected-key'),encode(sha256(convert_to('wave10:specimen-recollected','UTF8')),'hex')),
+    (pg_temp.wave10_demo_id('specimen-completed'),lab,complete_order,'DEMO-W10-HGB-001','demo_edta_whole_blood',seeded_at-interval '6 hours',
+      'completed',NULL,lab_tech,seeded_at-interval '5 hours 55 minutes',seeded_at-interval '4 hours',
+      pg_temp.wave10_demo_id('specimen-completed-key'),encode(sha256(convert_to('wave10:specimen-completed','UTF8')),'hex'))
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.lab_report_amendments(id,facility_id,diagnostic_report_id,amendment_seq,prior_status,new_status,
+    reason_cipher,changes_cipher,changed_observation_ids,critical_after,signature_digest,amended_by,amended_at,request_id,request_digest)
+  VALUES (pg_temp.wave10_demo_id('lab-amendment'),lab,lab_report,1,'final','amended',
+    authz.encrypt_phi_bound('Synthetic analyzer rerun corrected a transposed hemoglobin result.',
+      'lab_report_amendments:'||pg_temp.wave10_demo_id('lab-amendment')),
+    authz.encrypt_phi_bound(jsonb_build_array(jsonb_build_object('observation_id',lab_observation,
+      'code','718-7','display','Hemoglobin (synthetic value)','prior_value','13.1','new_value','13.4','unit','g/dL'))::text,
+      'lab_report_amendments:changes:'||pg_temp.wave10_demo_id('lab-amendment')),ARRAY[lab_observation],false,
+    encode(sha256(convert_to('wave10:lab-amendment:synthetic','UTF8')),'hex'),lab_admin,seeded_at-interval '3 hours',
+    pg_temp.wave10_demo_id('lab-amendment-key'),encode(sha256(convert_to('wave10:lab-amendment','UTF8')),'hex'))
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.lab_accession_charges(id,facility_id,service_request_id,specimen_id,accession_barcode,
+    partner_facility_id,amount,currency,posted_by,posted_at,request_id,request_digest)
+  VALUES (pg_temp.wave10_demo_id('lab-charge'),lab,complete_order,pg_temp.wave10_demo_id('specimen-completed'),'DEMO-W10-HGB-001',
+    hospital,450,'PKR',lab_admin,seeded_at-interval '3 hours',pg_temp.wave10_demo_id('lab-charge-key'),
+    encode(sha256(convert_to('wave10:lab-charge','UTF8')),'hex'))
+  ON CONFLICT DO NOTHING;
+
+  -- The quality dashboard uses the live suppression policy, even for demos.
+  INSERT INTO authz.quality_measure_definitions(id,facility_id,measure_code,title,numerator_definition,denominator_definition,approved_by,approved_at,active)
+  VALUES
+    (pg_temp.wave10_demo_id('quality-measure-ed'),hospital,'DEMO-ED-TRIAGE','Synthetic ED triage timeliness',
+      'Eligible arrivals with triage time recorded within the demo target','Eligible ED arrivals in the review period',hospital_admin,seeded_at-interval '14 days',true),
+    (pg_temp.wave10_demo_id('quality-measure-handover'),hospital,'DEMO-SBAR','Synthetic handover acknowledgement',
+      'Shift transfers with receiving nurse acknowledgement','Shift transfers in the demo ward cohort',hospital_admin,seeded_at-interval '14 days',true)
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.quality_measure_observations(id,measure_id,facility_id,numerator_count,denominator_count,period_start,period_end,recorded_by,recorded_at)
+  VALUES
+    (pg_temp.wave10_demo_id('quality-observation-ed'),pg_temp.wave10_demo_id('quality-measure-ed'),hospital,10,12,
+      seeded_at-interval '8 days',seeded_at-interval '1 day',hospital_admin,seeded_at),
+    (pg_temp.wave10_demo_id('quality-observation-handover'),pg_temp.wave10_demo_id('quality-measure-handover'),hospital,2,3,
+      seeded_at-interval '8 days',seeded_at-interval '1 day',hospital_admin,seeded_at)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO authz.quality_incidents(id,facility_id,title,severity,root_cause_cipher,closure_owner,status,occurred_at,created_by,request_id)
+  VALUES (pg_temp.wave10_demo_id('quality-incident'),hospital,'Synthetic delayed specimen handoff','moderate',
+    authz.encrypt_phi_bound('Demo review: the transfer checklist lacked a receiving-team confirmation.',
+      'quality_incident|'||hospital||'|'||pg_temp.wave10_demo_id('quality-incident-key')),hospital_admin,'investigating',
+    seeded_at-interval '2 days',hospital_admin,pg_temp.wave10_demo_id('quality-incident-key'))
+  ON CONFLICT DO NOTHING;
+
+  -- Leave every external channel disabled. These are staffed-queue records only.
+  INSERT INTO authz.comms_handoff_queue(id,facility_id,channel,reason_code,caller_ref_hash,status,request_id,created_at,updated_at)
+  SELECT pg_temp.wave10_demo_id('handoff-'||channel),clinic,channel,reason,
+    encode(sha256(convert_to('synthetic:wave10:'||channel,'UTF8')),'hex'),'open',
+    pg_temp.wave10_demo_id('handoff-key-'||channel),seeded_at-make_interval(mins=>age),seeded_at-make_interval(mins=>age)
+  FROM (VALUES ('voice','missed_call',35),('whatsapp','expired_channel_window',90)) handoffs(channel,reason,age)
+  ON CONFLICT DO NOTHING;
+  INSERT INTO authz.operational_follow_up_tasks(id,facility_id,source_type,title,assigned_to,created_by,due_at,status,request_id,created_at,updated_at)
+  VALUES
+    (pg_temp.wave10_demo_id('follow-up-lab'),clinic,'lab_followup','Demo: confirm repeat sample collection with the lab desk',
+      clinic_admin,clinic_admin,seeded_at-interval '2 hours','open',pg_temp.wave10_demo_id('follow-up-lab-key'),seeded_at-interval '1 day',seeded_at-interval '1 day'),
+    (pg_temp.wave10_demo_id('follow-up-referral'),clinic,'referral','Demo: confirm specialist appointment availability',
+      clinic_admin,clinic_admin,seeded_at+interval '7 days','open',pg_temp.wave10_demo_id('follow-up-referral-key'),seeded_at,seeded_at)
+  ON CONFLICT DO NOTHING;
 END $$;
 
 COMMIT;
