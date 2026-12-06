@@ -68,7 +68,10 @@ SELECT columns_are('public','care_messages',ARRAY[
   'read_by_patient_at','read_by_facility_at','created_at'], 'message table matches the locked columns');
 SELECT columns_are('public','patient_immunizations',ARRAY[
   'id','patient_id','facility_id','recorded_by','vaccine_code','vaccine_name','dose_number',
-  'administered_on','lot_number','site','next_due_date','notes','status','created_at','updated_at'],
+  'administered_on','lot_number','site','next_due_date','notes','status','created_at','updated_at',
+  -- wave13:T2 (migration …262, contract §9 item 3): patient-reported vaccine provenance.
+  'asserter','verification_status','date_precision','derived_from_reported_id','reviewed_by','reviewed_at',
+  'intake_item_key'],
   'immunization table matches the locked columns');
 SELECT ok(bool_and(relrowsecurity AND relforcerowsecurity), 'both tables enable and force RLS')
 FROM pg_catalog.pg_class WHERE oid IN ('public.care_messages'::regclass,'public.patient_immunizations'::regclass);
