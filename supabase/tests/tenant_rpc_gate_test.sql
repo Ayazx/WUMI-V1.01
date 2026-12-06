@@ -183,7 +183,14 @@ INSERT INTO _gate_allowlist (fn, why) VALUES
    'tenant = facility_id from authz.intake_actor(): NULL for self/proxy, else the caller''s own membership facility that passes intake_staff_link (patient.register or encounter.write plus an appointment or open encounter there); never caller-chosen'),
   -- wave13:T4
   ('api_publish_listing',
-   'platform moderation, not tenant work: only a global super_admin on aal2 may call it; the listing row (p_id) is the subject, and a moderator holding any membership at that facility is refused');
+   'platform moderation, not tenant work: only a global super_admin on aal2 may call it; the listing row (p_id) is the subject, and a moderator holding any membership at that facility is refused'),
+  -- wave13:T6 (…0266)
+  ('api_cancel_lab_booking',
+   'patient/proxy-only RPC; tenant = b.facility_id derived from p_booking_id after authz.lab_can_act_for_patient(b.patient_id)'),
+  ('api_lab_confirm_booking',
+   'tenant = b.facility_id derived from p_booking_id, then authz.require_lab_governance_access(b.facility_id, lab.booking.manage); the order it creates or claims is held by that same facility'),
+  ('api_lab_start_accession_from_booking',
+   'tenant = b.facility_id derived from p_booking_id, then authz.require_lab_governance_access(b.facility_id, lab.booking.manage); accession goes through api_accession_lab_specimen with that facility');
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (b) The assertions
