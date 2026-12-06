@@ -858,7 +858,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEditEmailLabel => 'Email';
 
   @override
-  String get profileEditPhoneLabel => 'Phone';
+  String get profileEditPhoneLabel => 'Account phone';
+
+  @override
+  String get profileEditBothInboxes =>
+      'Check both your current and new inboxes. Follow the confirmation links if provided, then check the email change here.';
+
+  @override
+  String get profileEditCheckEmail => 'Check email change';
 
   @override
   String get profileEditNotSet => 'Not set';

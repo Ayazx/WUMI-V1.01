@@ -1372,7 +1372,9 @@
     "description": "Email row label on the edit form"
   },
 
-  "profileEditPhoneLabel": "Phone",
+  "profileEditPhoneLabel": "Account phone",
+  "profileEditBothInboxes": "Check both your current and new inboxes. Follow the confirmation links if provided, then check the email change here.",
+  "profileEditCheckEmail": "Check email change",
   "@profileEditPhoneLabel": {
     "description": "Phone row label on the edit form"
   },

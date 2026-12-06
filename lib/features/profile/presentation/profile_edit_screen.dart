@@ -245,11 +245,11 @@ class _ProfileEditBodyState extends ConsumerState<_ProfileEditBody> {
         _ChangeableRow(
           icon: Symbols.phone_iphone,
           label: l10n.profileEditPhoneLabel,
-          value: profile.phone ?? l10n.profileEditNotSet,
+          value: ref.watch(profileRepositoryProvider).accountPhone ?? l10n.profileEditNotSet,
           onChange: () => EmailPhoneChangeSheet.show(
             context,
             kind: IdentityChangeKind.phone,
-            currentValue: profile.phone,
+            currentValue: ref.read(profileRepositoryProvider).accountPhone,
           ),
         ),
         SizedBox(height: dimens.xl),

@@ -1,68 +1,55 @@
 #!/usr/bin/env bash
-# Restore rehearsal (G-05). Proves a dump becomes a working database, and measures
-# how long it takes. LOCAL ONLY: dumps the local stack into a scratch database on
-# the same cluster; never touches production.
-#
-#   scripts/rehearse_restore.sh [scratch-db-name]
-#
-# Proves: schema + data + row counts + PHI decryptability + timing.
-# Cannot prove: the provider's backup retention, or a hosted restore.
+# Run on a quiescent synthetic local Supabase stack. Always use a new scratch database.
 set -euo pipefail
-
-DB=${1:-wumi_restore}
-CONTAINER=${SUPABASE_DB_CONTAINER:-supabase_db_wumi-health}
-DUMP=/tmp/wumi_rehearsal.dump
-SECRETS=/tmp/wumi_rehearsal_secrets.txt
-PSQL=(docker exec -i "$CONTAINER" psql -U postgres -tA)
-
-echo "== 1/6 dump"
-t0=$(date +%s)
-docker exec "$CONTAINER" pg_dump -U postgres -d postgres -Fc -f "$DUMP"
-echo "   $(( $(date +%s) - t0 ))s, $(docker exec "$CONTAINER" du -h "$DUMP" | cut -f1)"
-
-echo "== 2/6 capture vault secret values (NOT in the dump - DR section 4)"
-"${PSQL[@]}" -d postgres \
-  -c "select name || '|' || decrypted_secret from vault.decrypted_secrets order by name" > "$SECRETS"
-echo "   $(wc -l < "$SECRETS" | tr -d ' ') secrets"
-
-echo "== 3/6 restore into $DB"
-docker exec "$CONTAINER" psql -U postgres -d postgres -q \
-  -c "drop database if exists $DB" -c "create database $DB"
-t0=$(date +%s)
-docker exec "$CONTAINER" pg_restore -U postgres -d "$DB" --no-owner --no-privileges "$DUMP" \
-  2>&1 | grep -c 'error' || true
-echo "   $(( $(date +%s) - t0 ))s (errors above are expected: pg_cron is pinned to the
-   database named 'postgres', vault.secrets needs the owner role)"
-
-echo "== 4/6 re-create the secrets from the captured values"
-t0=$(date +%s)
-while IFS='|' read -r name value; do
-  if [ -z "${name:-}" ]; then continue; fi
-  # < /dev/null: `docker exec -i` would otherwise drain the loop's own stdin.
-  docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -q \
-    -c "select vault.create_secret('$value', '$name', 'restored')" > /dev/null < /dev/null || {
-      echo "   FAILED to restore secret $name"; exit 1; }
-done < "$SECRETS"
-echo "   $(( $(date +%s) - t0 ))s"
-
-echo "== 5/6 verify: row counts, then PHI actually decrypts"
-fail=0
-for t in patients patient_identifiers consents encounters invoices identity_verifications; do
-  src=$("${PSQL[@]}" -d postgres -c "select count(*) from public.$t")
-  dst=$("${PSQL[@]}" -d "$DB" -c "select count(*) from public.$t")
-  [ "$src" = "$dst" ] || { echo "   MISMATCH $t: $src -> $dst"; fail=1; }
+container=${SUPABASE_DB_CONTAINER:-supabase_db_wumi-health}
+scratch=${1:-wumi_restore_$(date +%s)_$$}
+[[ "$scratch" =~ ^[a-z][a-z0-9_]{0,60}$ ]] || { echo "Invalid scratch database name"; exit 2; }
+db=(docker exec -i "$container" psql -XAtq -v ON_ERROR_STOP=1 -U postgres)
+umask 077
+local_dir=$(mktemp -d)
+created=false
+cleanup() {
+  rm -rf -- "$local_dir"
+  if "$created"; then docker exec "$container" dropdb -U postgres -- "$scratch"; fi
+}
+trap cleanup EXIT
+# createdb refuses an existing name; cleanup only touches a database we created.
+docker exec "$container" createdb -U postgres -- "$scratch"
+created=true
+started=$SECONDS
+docker exec "$container" pg_dump -U postgres -d postgres -Fc >"$local_dir/backup"
+restore_ok=true
+docker exec -i "$container" pg_restore -U postgres -d "$scratch" <"$local_dir/backup" >"$local_dir/restore.log" 2>&1 || restore_ok=false
+failed=0
+if ! "$restore_ok"; then
+  echo "INCOMPLETE: pg_restore reported restore errors. Validate the deployment's extension and owner prerequisites."
+  failed=1
+fi
+# Keep secrets in the pipe. PostgreSQL quotes values and names, including embedded delimiters.
+# The local Vault install may already contain restored values. Only supply missing named keys.
+if ! "${db[@]}" -d postgres -c "select format('select vault.create_secret(%L,%L) where not exists (select from vault.decrypted_secrets where name=%L);',decrypted_secret,name,name) from vault.decrypted_secrets where name is not null" 2>"$local_dir/key-read.log" |
+  "${db[@]}" -d "$scratch" > /dev/null 2>"$local_dir/key-write.log"; then
+  echo "FAIL: Vault recovery"; failed=1
+fi
+compare() {
+  local label=$1 statement=$2 before after
+  if before=$("${db[@]}" -d postgres -c "$statement" 2>"$local_dir/check.log") &&
+     after=$("${db[@]}" -d "$scratch" -c "$statement" 2>>"$local_dir/check.log") &&
+     [[ "$before" == "$after" ]]; then
+    echo "MATCH: $label"
+  else
+    echo "FAIL: $label"; failed=1
+  fi
+}
+for relation in public.patients public.patient_identifiers public.consents public.encounters public.invoices public.identity_verifications auth.users storage.objects; do
+  compare "$relation count" "select count(*) from $relation"
 done
-auth_src=$("${PSQL[@]}" -d postgres -c "select count(*) from auth.users")
-auth_dst=$("${PSQL[@]}" -d "$DB" -c "select count(*) from auth.users")
-[ "$auth_src" = "$auth_dst" ] || { echo "   MISMATCH auth.users: $auth_src -> $auth_dst"; fail=1; }
-
-cnics=$("${PSQL[@]}" -d "$DB" \
-  -c "select count(*) from public.patient_identifiers where value_cipher is not null
-      and authz.decrypt_phi(value_cipher) is not null")
-echo "   $cnics ciphertexts decrypt; counts $([ $fail -eq 0 ] && echo match || echo DIFFER)"
-
-echo "== 6/6 pgTAP against the restored database (optional, slow)"
-echo "   run: docker exec -i $CONTAINER psql -U postgres -d $DB -f /tmp/pgtap.sql"
-echo
-echo "RESULT: $([ $fail -eq 0 ] && echo PASS || echo FAIL)"
-exit $fail
+# Compare recovered plaintext to source by digest, without printing identifiers or key material.
+compare "decrypted identifiers" "select md5(coalesce(string_agg(id::text || ':' || coalesce(authz.decrypt_phi(value_cipher),'~'), '|' order by id),'')) from public.patient_identifiers"
+compare "relation ownership, ACL and RLS flags" "select n.nspname,c.relname,c.relowner::regrole,c.relacl,c.relrowsecurity,c.relforcerowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','authz','auth','storage') and relkind in ('r','v','m','p','S') order by 1,2"
+compare "routine ownership, ACL and security context" "select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),p.proowner::regrole,p.proacl,p.prosecdef,p.proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','authz','auth','storage') order by 1,2,3"
+compare "row policies" "select schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check from pg_policies where schemaname in ('public','authz','auth','storage') order by 1,2,3"
+compare "scheduled operations" "select jobname,schedule,command,active from cron.job order by 1"
+echo "Rehearsal elapsed: $((SECONDS-started)) seconds"
+if ((failed)); then echo "RESULT: INCOMPLETE"; exit 1; fi
+echo "RESULT: LOCAL PARITY PASSED. Hosted recovery and object bytes require separate verification."

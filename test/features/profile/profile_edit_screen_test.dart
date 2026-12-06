@@ -169,6 +169,29 @@ void main() {
       },
     );
 
+    testWidgets('mailbox link completion requires the confirmed account email', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const target = 'new@example.test';
+      when(() => repo.startEmailChange(email: target, errorMessage: any(named: 'errorMessage')))
+          .thenAnswer((_) async {});
+      when(() => repo.hasConfirmedEmail(target)).thenAnswer((_) async => false);
+      await tester.pumpWidget(buildTestApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'New email'), target);
+      await tester.tap(find.text('Send code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Check email change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Email updated.'), findsNothing);
+      when(() => repo.hasConfirmedEmail(target)).thenAnswer((_) async => true);
+      await tester.tap(find.text('Check email change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Email updated.'), findsOneWidget);
+    });
+
     testWidgets('a wrong OTP shows the specific mismatch copy', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 1800));
       addTearDown(() => tester.binding.setSurfaceSize(null));

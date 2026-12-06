@@ -1669,8 +1669,20 @@ abstract class AppLocalizations {
   /// Phone row label on the edit form
   ///
   /// In en, this message translates to:
-  /// **'Phone'**
+  /// **'Account phone'**
   String get profileEditPhoneLabel;
+
+  /// No description provided for @profileEditBothInboxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Check both your current and new inboxes. Follow the confirmation links if provided, then check the email change here.'**
+  String get profileEditBothInboxes;
+
+  /// No description provided for @profileEditCheckEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check email change'**
+  String get profileEditCheckEmail;
 
   /// Shown for a field the patient has not provided yet
   ///

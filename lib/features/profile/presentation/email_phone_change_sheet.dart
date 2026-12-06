@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kReleaseMode;
+import '../data/profile_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,6 +157,26 @@ class _EmailPhoneChangeSheetState extends ConsumerState<EmailPhoneChangeSheet> {
     }
   }
 
+  Future<void> _checkConfirmedEmail() async {
+    final target = _submittedValue;
+    if (target == null || _busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    try {
+      if (await ref.read(profileRepositoryProvider).hasConfirmedEmail(target)) {
+        if (!mounted) return;
+        await ref.read(profileProvider.notifier).refresh();
+        if (mounted) setState(() => _step = _Step.done);
+      } else if (mounted) {
+        setState(() => _actionError = l10n.profileEditBothInboxes);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _actionError = l10n.profileEditChangeSendError);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _verify() async {
     final l10n = AppLocalizations.of(context)!;
     final target = _submittedValue;
@@ -179,6 +199,15 @@ class _EmailPhoneChangeSheetState extends ConsumerState<EmailPhoneChangeSheet> {
           code: _code,
           errorMessage: l10n.profileEditOtpMismatch(target),
         );
+      }
+      if (_isEmail && !await repo.hasConfirmedEmail(target)) {
+        if (!mounted) return;
+        setState(() {
+          _actionError = l10n.profileEditBothInboxes;
+          _code = '';
+        });
+        _otpController.clear();
+        return;
       }
       // Reload the hub/edit form so the new value is reflected.
       await ref.read(profileProvider.notifier).refresh();
@@ -204,7 +233,7 @@ class _EmailPhoneChangeSheetState extends ConsumerState<EmailPhoneChangeSheet> {
     final theme = Theme.of(context);
 
     // Phone change has no SMS gateway in release (DF-13): Send disabled + notice.
-    final phoneGated = !_isEmail && kReleaseMode;
+    final phoneGated = !_isEmail && !ProfileRepository.phoneChangesAvailable;
     final sendEnabled = !_busy && !phoneGated;
 
     return SafeArea(
@@ -275,6 +304,13 @@ class _EmailPhoneChangeSheetState extends ConsumerState<EmailPhoneChangeSheet> {
                 style: theme.textTheme.bodyMedium,
               ),
               SizedBox(height: dimens.md),
+              if (_isEmail) ...[
+                Text(l10n.profileEditBothInboxes),
+                TextButton(
+                  onPressed: _busy ? null : _checkConfirmedEmail,
+                  child: Text(l10n.profileEditCheckEmail),
+                ),
+              ],
               OtpCodeField(
                 label: l10n.profileEditCodeFieldLabel,
                 enabled: !_busy,

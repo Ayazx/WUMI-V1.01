@@ -140,3 +140,7 @@ enabled = true
 
 [analytics]
 enabled = false
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql", "./dental-demo.seed.sql"]

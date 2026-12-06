@@ -49,6 +49,14 @@ class ProfileRepository {
 
   final SupabaseClient _supabase;
 
+  static const phoneChangesAvailable = !kReleaseMode;
+  String? get accountPhone => _supabase.auth.currentUser?.phone;
+
+  Future<bool> hasConfirmedEmail(String requested) async {
+    final user = (await _supabase.auth.getUser()).user;
+    return user?.email?.toLowerCase() == requested.trim().toLowerCase();
+  }
+
   /// Loads the caller's own profile: identity via `api_get_my_record()` +
   /// phone/emergency-contact via a self-scoped `patients` SELECT (RLS
   /// `p_patients_select`). The login email is read from the auth session (the
@@ -192,7 +200,7 @@ class ProfileRepository {
     required String phone,
     required String errorMessage,
   }) async {
-    if (kReleaseMode) {
+    if (!phoneChangesAvailable) {
       throw ProfileException(errorMessage);
     }
     try {
@@ -213,7 +221,7 @@ class ProfileRepository {
     required String code,
     required String errorMessage,
   }) async {
-    if (kReleaseMode) {
+    if (!phoneChangesAvailable) {
       throw ProfileException(errorMessage);
     }
     try {

@@ -1293,13 +1293,8 @@ END $$;
 -- ════════════════════════════════════════════════════════════════════════════
 --
 -- ── WHY THIS LIVES IN seed.sql AND NOT IN A NEW `seed_dev.sql` ──────────────
--- `supabase/seed.sql` is the ONLY seed file the CLI runs here. There is no
--- `seed_dev.sql` in this repo and `supabase/config.toml` has NO `[db.seed]`
--- block [VERIFIED 2026-07-28 by grep, not transcribed from the plan], so the CLI
--- default `sql_paths = ['./seed.sql']` applies. A parallel seed file would be
--- SILENTLY never executed, and the failure would only surface at waves 7-9 as
--- empty debug-jump-menu screens that look exactly like an app bug. Extend this
--- file. Do not create a sibling.
+-- Keep the core appointment fixtures in this file. The Supabase config
+-- explicitly runs this seed before the separate dental demo fixture.
 --
 -- ── HOW EVERY BLOCK BELOW MUST BE WRITTEN WHEN IT IS FILLED IN ─────────────
 --   • DERIVE every target id from the LIVE db by joining auth.users on email
