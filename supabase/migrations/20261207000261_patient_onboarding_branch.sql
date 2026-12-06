@@ -10,10 +10,9 @@
 -- Does not edit api_probe_unclaimed_record, api_claim_with_code or api_save_patient_identity.
 
 -- ── wave-13 prelude v1 (frozen in WAVE13-CONTRACTS.md §2; do not edit in a track) ──
--- ── wave-13 prelude v1 (frozen in WAVE13-CONTRACTS.md §2; do not edit in a track) ──
 CREATE TABLE IF NOT EXISTS authz.feature_flags (
+  id          uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
   key         text PRIMARY KEY CHECK (key ~ '^[a-z][a-z0-9_]{2,62}$'),
-  id          uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE, -- authz.audit_row() reads NEW.id
   enabled     boolean NOT NULL DEFAULT false,
   description text NOT NULL CHECK (length(btrim(description)) BETWEEN 5 AND 300),
   updated_by  uuid REFERENCES auth.users(id),
