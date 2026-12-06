@@ -1,7 +1,7 @@
 -- Wave 13 integration (migration …0268): cross-track joins between T1, T2 and T5.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(12);
+SELECT plan(13);
 
 -- ── Fixtures (synthetic) ─────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -53,6 +53,10 @@ SELECT ok(NOT has_function_privilege('anon', 'public.api_list_shared_symptom_sum
       AND has_function_privilege('authenticated', 'public.api_list_shared_symptom_summaries(uuid, uuid)', 'EXECUTE'),
           'shared symptom summaries are for signed-in staff only');
 SELECT lives_ok($$SELECT authz.rate_limit_coverage_gate()$$, 'the new read calls authz.rate_limit (G-18)');
+SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.proname LIKE 'api\_%' AND p.provolatile <> 'v'
+             AND p.prosrc ~ 'authz\.rate_limit|INSERT INTO|UPDATE '), 0,
+          'no STABLE or IMMUTABLE api_* function writes (PostgREST runs those read-only)');
 
 -- ── 2. Clinician read of shared symptom summaries ────────────────────────────────────────────
 SELECT pg_temp.as_user('d2680000-0000-0000-0000-000000000002');

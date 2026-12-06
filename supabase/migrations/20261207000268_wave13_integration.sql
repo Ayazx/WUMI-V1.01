@@ -7,6 +7,10 @@
 --      api_list_patient_reported_history: facility access plus encounter.write or staff.view, and
 --      patient access or a booking link at that facility. Only summaries the patient shared with
 --      an appointment AT THIS FACILITY are returned. No model text (reason_plain_cipher) leaves.
+--   3. api_get_symptom_navigator_config (T5, …0265) was declared STABLE but calls authz.rate_limit,
+--      which writes. PostgREST runs STABLE functions in a read-only transaction, so every call over
+--      the API failed with 25006 ("cannot execute INSERT in a read-only transaction"). Found by the
+--      Playwright run on a real stack; pgTAP calls it in a read-write transaction and missed it.
 -- The wave-13 prelude ran once, in 261.
 
 CREATE OR REPLACE FUNCTION public.api_list_deferred_intakes(p_facility_id uuid, p_cursor text DEFAULT NULL, p_limit int DEFAULT 25)
@@ -137,3 +141,5 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', f);
   END LOOP;
 END $$;
+
+ALTER FUNCTION public.api_get_symptom_navigator_config(text) VOLATILE;
