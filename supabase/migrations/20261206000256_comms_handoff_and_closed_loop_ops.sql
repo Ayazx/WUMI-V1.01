@@ -9,8 +9,7 @@ ON CONFLICT (permission) DO NOTHING;
 
 INSERT INTO authz.role_permissions (role, permission) VALUES
   ('clinic_admin', 'comms.handoff.manage'),
-  ('hospital_admin', 'comms.handoff.manage'),
-  ('receptionist', 'comms.handoff.manage')
+  ('hospital_admin', 'comms.handoff.manage')
 ON CONFLICT (role, permission) DO NOTHING;
 
 CREATE TABLE authz.facility_channel_configs (
