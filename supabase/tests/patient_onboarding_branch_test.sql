@@ -93,7 +93,7 @@ SELECT ok(NOT has_function_privilege('anon', 'public.api_find_clinic_record(text
       AND has_function_privilege('authenticated', 'public.api_find_clinic_record(text, uuid)', 'EXECUTE'),
   '(5) the record search is signed-in only');
 SELECT results_eq(
-  $$SELECT proname::text, md5(prosrc) FROM pg_proc WHERE proname IN ('api_probe_unclaimed_record','api_claim_with_code','api_save_patient_identity') ORDER BY 1$$,
+  $$SELECT proname::text COLLATE "default", md5(prosrc COLLATE "default") FROM pg_proc WHERE proname IN ('api_probe_unclaimed_record','api_claim_with_code','api_save_patient_identity') ORDER BY 1$$,
   $$VALUES ('api_claim_with_code', '6cd2b8e7dae119645c4d7e3cddaa31b9'), ('api_probe_unclaimed_record', '21eae8f3a369c63088293ab1a5679cc8'), ('api_save_patient_identity', 'b82394cefa09d1d6d8dc54899f8f6879')$$,
   '(6) the existing probe, claim and identity bodies are byte-identical to baseline (H-10)');
 SELECT is((SELECT enabled FROM authz.feature_flags WHERE key = 'claim_otp'), false, '(7) flag claim_otp is seeded off');

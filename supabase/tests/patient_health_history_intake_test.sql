@@ -1,7 +1,7 @@
 -- Wave 13 · Track 2 — patient health-history intake and clinician reconciliation (migration …262).
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(86);
+SELECT plan(87);
 
 -- ── Fixtures (synthetic) ─────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -238,6 +238,15 @@ SELECT is((SELECT count(*)::int FROM jsonb_array_elements(public.api_list_deferr
 RESET ROLE;
 DELETE FROM public.patient_intake_submissions WHERE patient_id = 'd2620000-0000-0000-0000-000000000031';
 SET LOCAL ROLE authenticated;
+-- wave13:integration — the list reads Track 1's onboarding state (…0261, …0268): only "my doctor will help me".
+SELECT is((SELECT count(*)::int FROM jsonb_array_elements(public.api_list_deferred_intakes('d2620000-0000-0000-0000-000000000011')->'items') i
+           WHERE i->>'patient_id' = 'd2620000-0000-0000-0000-000000000031'), 0,
+          'a booked patient who did not ask for help is not listed');
+RESET ROLE;
+INSERT INTO authz.patient_onboarding_state (user_id, path, status, patient_id)
+VALUES ('d2620000-0000-0000-0000-000000000001', 'defer_to_clinician', 'deferred', 'd2620000-0000-0000-0000-000000000031')
+ON CONFLICT (user_id) DO UPDATE SET path = EXCLUDED.path, status = EXCLUDED.status, patient_id = EXCLUDED.patient_id;
+SET LOCAL ROLE authenticated;
 SELECT is((SELECT i->>'appointment_id' FROM jsonb_array_elements(public.api_list_deferred_intakes('d2620000-0000-0000-0000-000000000011')->'items') i
            WHERE i->>'patient_id' = 'd2620000-0000-0000-0000-000000000031'), 'd2620000-0000-0000-0000-000000000041',
           'reception sees the booked patient whose intake is not submitted');
@@ -266,9 +275,9 @@ SELECT throws_ok($$ SELECT public.api_list_deferred_intakes('d2620000-0000-0000-
 -- ── 6. Clinician reconciliation ───────────────────────────────────────────────────────────────
 SELECT pg_temp.as_user('d2620000-0000-0000-0000-000000000002');
 RESET ROLE;
-SELECT set_config('t2.allergy', (SELECT id::text FROM public.allergy_intolerances WHERE code_display = 'Penicillin'), true);
+SELECT set_config('t2.allergy', (SELECT id::text FROM public.allergy_intolerances WHERE code_display = 'Penicillin' AND patient_id = 'd2620000-0000-0000-0000-000000000031'), true);
 SELECT set_config('t2.allergy_before', (SELECT (to_jsonb(a) - ARRAY['verification_status','reviewed_by','reviewed_at','updated_at'])::text
-                                         FROM public.allergy_intolerances a WHERE code_display = 'Penicillin'), true);
+                                         FROM public.allergy_intolerances a WHERE code_display = 'Penicillin' AND a.patient_id = 'd2620000-0000-0000-0000-000000000031'), true);
 SELECT set_config('t2.med', (SELECT id::text FROM public.medication_statements WHERE display_name = 'Desi herbal tonic'), true);
 SELECT set_config('t2.vax', (SELECT id::text FROM public.patient_immunizations WHERE intake_item_key = 'hepatitis_b'), true);
 SET LOCAL ROLE authenticated;
