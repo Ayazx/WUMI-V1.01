@@ -128,6 +128,35 @@ class ClinicianWorklistScreen extends ConsumerWidget {
                 padding: EdgeInsetsDirectional.all(dimens.md),
                 children: [
                   const _FindPatientCta(),
+                  SizedBox(height: dimens.sm),
+                  Wrap(
+                    spacing: dimens.sm,
+                    runSpacing: dimens.xs,
+                    children: <Widget>[
+                      ActionChip(
+                        label: const Text('Rooming'),
+                        onPressed: () => context.push(RouteNames.clinicianRooming),
+                      ),
+                      ActionChip(
+                        label: const Text('Rehab'),
+                        onPressed: () =>
+                            context.push(RouteNames.clinicianRehabilitation),
+                      ),
+                      ActionChip(
+                        label: const Text('Dental'),
+                        onPressed: () => context.push(RouteNames.clinicianDental),
+                      ),
+                      ActionChip(
+                        label: const Text('Inpatient'),
+                        onPressed: () =>
+                            context.push(RouteNames.clinicianInpatient),
+                      ),
+                      ActionChip(
+                        label: const Text('ED & MAR'),
+                        onPressed: () => context.push(RouteNames.clinicianEdMar),
+                      ),
+                    ],
+                  ),
                   SizedBox(height: dimens.md),
                   _StatTiles(summary: w),
                   SizedBox(height: dimens.md),

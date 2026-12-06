@@ -66,6 +66,8 @@ import '../../features/patient/presentation/forced_change_password_screen.dart';
 import '../../features/patient/presentation/identity_capture_screen.dart';
 import '../../features/patient/presentation/patient_home_screen.dart';
 import '../../features/patient/presentation/patient_records_screen.dart';
+import '../../features/patient_access/patient_access_screens.dart';
+import '../../features/shell/presentation/wave11_parity_routes.dart';
 import '../../features/profile/presentation/profile_edit_screen.dart';
 import '../../features/profile/presentation/profile_hub_screen.dart';
 import '../../features/settings/presentation/appearance_screen.dart';
@@ -345,6 +347,14 @@ final _authRoutes = <RouteBase>[
     path: RouteNames.patientReminderPreferences,
     builder: (context, state) => const ReminderPreferencesScreen(),
   ),
+  GoRoute(
+    path: RouteNames.patientSymptomCheck,
+    builder: (context, state) => const PatientSymptomCheckScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.patientFeedback,
+    builder: (context, state) => const PatientFeedbackScreen(),
+  ),
   // ── Phase 7 — patient scheduling surfaces (Plans 07-11, 07-12) ──────────
   // /patient/appointments/book — the booking flow. 07-11 registered this route
   // with a minimal placeholder so the Home quick action and the tab CTA were
@@ -431,6 +441,26 @@ final _clinicianRoutes = <RouteBase>[
   GoRoute(
     path: RouteNames.clinicianRegisterPatient,
     builder: (context, state) => const RegisterPatientScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.clinicianRooming,
+    builder: (context, state) => const RoomingHubScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.clinicianRehabilitation,
+    builder: (context, state) => const RehabilitationHubScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.clinicianDental,
+    builder: (context, state) => const DentalStagesHubScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.clinicianInpatient,
+    builder: (context, state) => const InpatientBoardHubScreen(),
+  ),
+  GoRoute(
+    path: RouteNames.clinicianEdMar,
+    builder: (context, state) => const EdMarHubScreen(),
   ),
   // /clinician/badge — the provider-badge QR (Plan 04-10, DF-45). Reached from
   // the clinician Profile tab + the debug jump-menu; account-shared like the

@@ -83,6 +83,16 @@ class PatientHomeScreen extends ConsumerWidget {
                         label: l10n.patientActionHealthCard,
                         onTap: () => context.push(RouteNames.healthCard),
                       ),
+                      ShellQuickActionCard(
+                        icon: Symbols.stethoscope,
+                        label: 'Symptom check',
+                        onTap: () => context.push(RouteNames.patientSymptomCheck),
+                      ),
+                      ShellQuickActionCard(
+                        icon: Symbols.rate_review,
+                        label: 'Feedback',
+                        onTap: () => context.push(RouteNames.patientFeedback),
+                      ),
                     ],
                   ),
                   SizedBox(height: dimens.lg),

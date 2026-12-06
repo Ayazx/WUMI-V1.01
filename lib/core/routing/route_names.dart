@@ -192,6 +192,15 @@ abstract final class RouteNames {
   /// Settings hub and the debug jump-menu.
   static const String patientReminderPreferences = '/patient/settings/reminders';
 
+  // Wave 11 mobile parity routes — Patient Access & Clinical Hubs.
+  static const String patientSymptomCheck = '/patient/symptom-check';
+  static const String patientFeedback = '/patient/feedback';
+  static const String clinicianRooming = '/clinician/rooming';
+  static const String clinicianRehabilitation = '/clinician/rehabilitation';
+  static const String clinicianDental = '/clinician/dental';
+  static const String clinicianInpatient = '/clinician/inpatient';
+  static const String clinicianEdMar = '/clinician/ed-mar';
+
   // Doctor shell — Home · Schedule · Patients · Profile.
   /// Doctor home dashboard.
   static const String doctorHome = '/doctor/home';
