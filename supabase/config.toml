@@ -103,6 +103,22 @@ content_path = "./supabase/templates/confirmation.html"
 subject = "Your Wumi Health password reset code"
 content_path = "./supabase/templates/recovery.html"
 
+[auth.email.template.invite]
+subject = "You're invited to Wumi Health"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "Your Wumi Health sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new Wumi Health email address"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Your Wumi Health security verification code"
+content_path = "./supabase/templates/reauthentication.html"
+
 [auth.sms]
 enable_signup = false
 
