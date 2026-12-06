@@ -279,7 +279,15 @@ SELECT is(
         JOIN pg_namespace pn ON pr.pronamespace = pn.oid
         WHERE trg.tgrelid = (quote_ident(t.table_schema) || '.' || quote_ident(t.table_name))::regclass
           AND pn.nspname = 'authz'
-          AND pr.proname = 'audit_row'
+          AND (
+            pr.proname = 'audit_row'
+            -- Dental records use a row trigger that persists actor and IDs but
+            -- omits clinical content. Keep those tables in this catalog gate.
+            OR (pr.proname = 'audit_dental_row' AND t.table_name IN (
+              'dental_stages', 'dental_stage_decisions', 'dental_guardian_authorizations'
+            ))
+            OR (pr.proname = 'audit_dental_chart_row' AND t.table_name = 'dental_chart_entries')
+          )
           AND NOT trg.tgisinternal
       )
   ),
@@ -417,7 +425,15 @@ SELECT ok(
         JOIN pg_namespace pn ON pr.pronamespace = pn.oid
         WHERE trg.tgrelid = (quote_ident(t.table_schema) || '.' || quote_ident(t.table_name))::regclass
           AND pn.nspname = 'authz'
-          AND pr.proname = 'audit_row'
+          AND (
+            pr.proname = 'audit_row'
+            -- Dental records use a row trigger that persists actor and IDs but
+            -- omits clinical content. Keep those tables in this catalog gate.
+            OR (pr.proname = 'audit_dental_row' AND t.table_name IN (
+              'dental_stages', 'dental_stage_decisions', 'dental_guardian_authorizations'
+            ))
+            OR (pr.proname = 'audit_dental_chart_row' AND t.table_name = 'dental_chart_entries')
+          )
           AND NOT trg.tgisinternal
       )
   ),
