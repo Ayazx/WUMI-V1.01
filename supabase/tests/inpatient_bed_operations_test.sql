@@ -97,6 +97,13 @@ SELECT public.api_save_encounter(p_patient_id=>'e0000000-0000-0000-0000-00000000
   p_organization_id=>'24900000-0000-0000-0000-000000000002',p_class_code=>'IMP',
   p_note=>'Synthetic clinician-authored discharge note',p_encounter_id=>current_setting('wumi.adt_visit')::uuid);
 SELECT public.api_finalize_encounter(current_setting('wumi.adt_visit')::uuid);
+SELECT public.api_record_discharge_med_reconciliation(
+  '24900000-0000-0000-0000-000000000002',
+  current_setting('wumi.adt_stay')::uuid,
+  '{}'::jsonb,
+  true,
+  '24900000-0000-0000-0000-000000000099'
+);
 SELECT is(public.api_apply_inpatient_transition('24900000-0000-0000-0000-000000000002','discharge',
   '24900000-0000-0000-0000-000000000007',p_stay_id=>current_setting('wumi.adt_stay')::uuid,
   p_expected_version=>2,p_confirmed=>true)->>'version','3',

@@ -59,7 +59,7 @@ INSERT INTO authz.clinical_vocabulary_entries (
 SET LOCAL ROLE anon;
 SELECT throws_ok(
   $$SELECT public.api_search_clinical_vocabulary(NULL, 'general_practice', 'chiefComplaint', 'fev')$$,
-  'P0001', 'not_authorized', 'anon cannot search clinical vocabulary'
+  '42501', NULL, 'anon cannot search clinical vocabulary'
 );
 RESET ROLE;
 

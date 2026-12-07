@@ -14,8 +14,8 @@ SELECT has_function('public', 'api_create_operational_follow_up', ARRAY['uuid', 
 SELECT has_function('public', 'api_complete_operational_follow_up', ARRAY['uuid', 'uuid', 'text', 'text'], 'api_complete_operational_follow_up exists');
 
 -- 3. Fail-closed channel config CHECK constraint prevents enabling voice without calling_api_entitled
-INSERT INTO public.organizations (id, name, country_code, verification_status)
-VALUES ('c2560000-0000-4000-8000-000000000001', 'Test Comms Org', 'PK', 'verified')
+INSERT INTO public.organizations (id, name, country_code, verification_status, legal_registration_no)
+VALUES ('c2560000-0000-4000-8000-000000000001', 'Test Comms Org', 'PK', 'verified', 'SECP-TEST-0256')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.facilities (id, organization_id, name, type, status)

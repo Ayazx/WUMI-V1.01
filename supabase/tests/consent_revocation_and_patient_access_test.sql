@@ -36,24 +36,25 @@ ON CONFLICT (id) DO NOTHING;
 SET LOCAL ROLE anon;
 SELECT throws_ok(
   $$SELECT public.api_revoke_consent_atomic('f1000000-0000-0000-0000-000000000001', 'no longer needed', 'a1000000-0000-0000-0000-000000000001')$$,
-  'P0001', 'not_authenticated', 'anon cannot revoke consent'
+  '42501', NULL, 'anon cannot revoke consent'
 );
 SELECT throws_ok(
   $$SELECT public.api_evaluate_symptom_routing('00000000-0000-0000-0000-0000000000c1', 'respiratory', '{}'::text[])$$,
-  'P0001', 'not_authenticated', 'anon cannot evaluate symptom routing'
+  '42501', NULL, 'anon cannot evaluate symptom routing'
 );
 SELECT throws_ok(
   $$SELECT public.api_get_facility_experience_summary('00000000-0000-0000-0000-0000000000c1')$$,
-  'P0001', 'not_authorized', 'anon cannot read facility experience summary'
+  '42501', NULL, 'anon cannot read facility experience summary'
 );
 RESET ROLE;
 
 -- ── 4. Race-Safe Consent Revocation & Prior-Report Fence (SH04, EX02) ────────
+SELECT is(authz.consent_is_fenced('f1000000-0000-0000-0000-000000000001'), false, 'Active consent is not fenced before revocation');
+
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);
 SET LOCAL ROLE authenticated;
 
-SELECT is(authz.consent_is_fenced('f1000000-0000-0000-0000-000000000001'), false, 'Active consent is not fenced before revocation');
 SELECT throws_ok(
   $$SELECT public.api_revoke_consent_atomic('f1000000-0000-0000-0000-000000000001', 'unauthorized attempt', 'a1000000-0000-0000-0000-000000000002')$$,
   'P0001', 'not_authorized', 'Non-owner doctor cannot revoke patient consent'
@@ -75,10 +76,10 @@ SELECT is(
   public.api_revoke_consent_atomic('f1000000-0000-0000-0000-000000000001', 'Patient withdrew sharing', 'a1000000-0000-0000-0000-000000000003')->>'idempotent',
   'true', 'Repeated atomic revoke with same request_id is idempotent'
 );
+RESET ROLE;
 SELECT is(authz.consent_is_fenced('f1000000-0000-0000-0000-000000000001'), true, 'Revoked consent immediately blocks concurrent read via fence');
 
 -- ── 5. Adolescent Confidentiality & Proxy Transitions (SH03) ─────────────────
-RESET ROLE;
 INSERT INTO public.patient_relationships (id, patient_id, proxy_user_id, relationship, status, can_manage_consents, adolescent_confidentiality_lock, confidential_categories)
 VALUES (
   'f3000000-0000-0000-0000-000000000001',
@@ -93,7 +94,6 @@ VALUES (
 
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);
-SET LOCAL ROLE authenticated;
 
 SELECT is(authz.proxy_allows_category('e0000000-0000-0000-0000-0000000000d1', 'mental_health'), false, 'Adolescent confidentiality lock blocks locked category for proxy');
 SELECT is(authz.proxy_allows_category('e0000000-0000-0000-0000-0000000000d1', 'labs'), true, 'Unlocked category remains accessible to active proxy');

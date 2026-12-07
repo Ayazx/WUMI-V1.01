@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(42);
+SELECT plan(41);
 
 -- ── 1. Schema & Table Presence ───────────────────────────────────────────────
 SELECT has_table('authz', 'rehab_discipline_templates', 'rehab_discipline_templates table exists');
@@ -16,24 +16,25 @@ SELECT has_table('authz', 'research_data_requests', 'research_data_requests tabl
 SET LOCAL ROLE anon;
 SELECT throws_ok(
   $$SELECT public.api_consume_rehab_entitlement('00000000-0000-0000-0000-0000000000c1', 'e1000000-0000-0000-0000-000000000001')$$,
-  'P0001', 'not_authorized', 'anon cannot consume rehab entitlement'
+  '42501', NULL, 'anon cannot consume rehab entitlement'
 );
 SELECT throws_ok(
   $$SELECT public.api_get_facility_quality_dashboard('00000000-0000-0000-0000-0000000000c1')$$,
-  'P0001', 'not_authorized', 'anon cannot read quality dashboard'
+  '42501', NULL, 'anon cannot read quality dashboard'
 );
 SELECT throws_ok(
   $$SELECT public.api_evaluate_governed_disclosure('00000000-0000-0000-0000-0000000000c1', 'research', 'e2000000-0000-0000-0000-000000000001')$$,
-  'P0001', 'not_authorized', 'anon cannot evaluate governed disclosure'
+  '42501', NULL, 'anon cannot evaluate governed disclosure'
 );
 RESET ROLE;
 
 -- ── 3. Setup Fixtures ────────────────────────────────────────────────────────
-INSERT INTO authz.user_permissions (user_id, facility_id, permission)
+INSERT INTO authz.user_permission_overrides (user_id, facility_id, permission, effect)
 VALUES (
   (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'),
   '00000000-0000-0000-0000-0000000000c1',
-  'rehabilitation.plan.write'
+  'rehabilitation.plan.write',
+  'grant'
 ) ON CONFLICT DO NOTHING;
 
 INSERT INTO authz.rehab_discipline_templates (facility_id, discipline, instrument_code, required_credential, interpreter_supported, approved_by, approved_at, active)
@@ -90,9 +91,15 @@ SELECT set_config('request.jwt.claims',
   json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);
 SET LOCAL ROLE authenticated;
 
+SELECT set_config('wumi.renc', public.api_save_encounter(
+  'e0000000-0000-0000-0000-0000000000d1',
+  '00000000-0000-0000-0000-0000000000c1',
+  'AMB', 'Rehab intake', 'Initial PT evaluation', NULL, NULL
+)::text, true);
+
 SELECT set_config('wumi.rplan', (public.api_create_rehabilitation_plan(
   '00000000-0000-0000-0000-0000000000c1',
-  'ec000000-0000-0000-0000-0000000000f6',
+  current_setting('wumi.renc')::uuid,
   'b1000000-0000-0000-0000-000000000001',
   'Lumbar Mobility Plan',
   'ODI 44% at intake',
@@ -104,7 +111,7 @@ SELECT set_config('wumi.rplan', (public.api_create_rehabilitation_plan(
 
 SELECT set_config('wumi.plateau', public.api_record_rehab_plateau_and_return_referral(
   '00000000-0000-0000-0000-0000000000c1',
-  'ec000000-0000-0000-0000-0000000000f6',
+  current_setting('wumi.renc')::uuid,
   current_setting('wumi.rplan')::uuid,
   'plateau',
   'No further ODI improvement over 4 consecutive sessions',
@@ -127,11 +134,11 @@ SELECT set_config('request.jwt.claims',
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
-  format($$SELECT public.api_record_rehab_plateau_and_return_referral('00000000-0000-0000-0000-0000000000c1','ec000000-0000-0000-0000-0000000000f6',%L,'invalid','note','ortho','Reason over ten chars','b2000000-0000-0000-0000-000000000002')$$, current_setting('wumi.rplan')),
+  format($$SELECT public.api_record_rehab_plateau_and_return_referral('00000000-0000-0000-0000-0000000000c1',%L,%L,'invalid','note','ortho','Reason over ten chars','b2000000-0000-0000-0000-000000000002')$$, current_setting('wumi.renc'), current_setting('wumi.rplan')),
   'P0001', 'invalid_argument', 'Invalid plateau event kind is rejected'
 );
 SELECT throws_ok(
-  format($$SELECT public.api_record_rehab_plateau_and_return_referral('00000000-0000-0000-0000-0000000000c1','ec000000-0000-0000-0000-0000000000f6',%L,'plateau','note','ortho','short','b2000000-0000-0000-0000-000000000003')$$, current_setting('wumi.rplan')),
+  format($$SELECT public.api_record_rehab_plateau_and_return_referral('00000000-0000-0000-0000-0000000000c1',%L,%L,'plateau','note','ortho','short','b2000000-0000-0000-0000-000000000003')$$, current_setting('wumi.renc'), current_setting('wumi.rplan')),
   'P0001', 'invalid_argument', 'Too-short return referral reason is rejected'
 );
 
