@@ -6,7 +6,7 @@
 -- disclosed, patients cannot use the search, and the check is audited. No automatic merge exists.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(11);
+SELECT plan(12);
 
 -- Fixtures: provider A + clinic A; provider B + clinic B; patient A in clinic A; patient B in clinic B.
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -84,6 +84,17 @@ SELECT is(
   public.api_find_possible_patient_duplicates('Ali','Khan','1979-02-03','0301-7654321') ->> 'possible',
   'false',
   '(7) another facility''s patient is not disclosed by the possible-match search');
+
+-- 7b. Clinic A's own register: a patient registered at clinic A with no open visit still warns the desk.
+INSERT INTO public.patients
+  (id, app_id, card_token, given_name, family_name, gender, birth_date, phone, managing_organization)
+VALUES
+  ('ec000000-0000-0000-0000-000000000013','PDUP-C','pdup-tok-c','Hamid','Raza','male','1985-06-01',
+   authz.normalize_pk_phone('0321-5550000'),'eb000000-0000-0000-0000-000000000011');
+SELECT is(
+  public.api_find_possible_patient_duplicates('Hamid','Raza','1985-06-01',NULL) ->> 'possible',
+  'true',
+  '(7b) the facility''s own registered patient warns without an open visit');
 
 -- 8. A patient account cannot use the provider search.
 SELECT set_config('request.jwt.claims',
