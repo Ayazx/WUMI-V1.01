@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(21);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email)
 SELECT '00000000-0000-0000-0000-000000000000', actor, 'authenticated', 'authenticated',
@@ -76,6 +76,11 @@ SELECT throws_ok($$SELECT public.api_create_dental_lab_case(
   gen_random_uuid()
 )$$,'P0001','dental_case_link_unavailable','Missing stage cannot be attached to the fitting');
 
+SELECT throws_ok($$SELECT public.api_create_dental_lab_case(
+  current_setting('wumi.test_org')::uuid, current_setting('wumi.lab_fitting')::uuid,
+  'Fixture laboratory','CROWN-000','2020-12-09 09:30',gen_random_uuid()
+)$$,'P0001','dental_case_due_in_past','A new lab case cannot already be overdue');
+
 SELECT set_config('wumi.lab_case', public.api_create_dental_lab_case(
   current_setting('wumi.test_org')::uuid, current_setting('wumi.lab_fitting')::uuid,
   'Fixture laboratory','CROWN-001','2054-12-09 09:30',current_setting('wumi.test_request')::uuid
@@ -109,6 +114,9 @@ SELECT is(public.api_list_dental_lab_cases(current_setting('wumi.test_org')::uui
 SELECT throws_ok($$SELECT public.api_update_dental_lab_case(
   current_setting('wumi.test_org')::uuid,current_setting('wumi.lab_case')::uuid,3,'remake'
 )$$,'P0001','dental_case_due_required','Remake requires a new due time');
+SELECT throws_ok($$SELECT public.api_update_dental_lab_case(
+  current_setting('wumi.test_org')::uuid,current_setting('wumi.lab_case')::uuid,3,'remake','2020-12-09 10:30'
+)$$,'P0001','dental_case_due_in_past','A remake cannot be due in the past');
 SELECT is(public.api_update_dental_lab_case(
   current_setting('wumi.test_org')::uuid,current_setting('wumi.lab_case')::uuid,3,'remake','2054-12-09 10:30'
 )->>'status','remake','Remake records a revised due time');
