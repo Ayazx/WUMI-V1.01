@@ -2,7 +2,7 @@
 -- open; its problem-list entry is kept as entered-in-error. Signed visits refuse.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(9);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','a7000000-0000-0000-0000-000000000001','authenticated','authenticated','wd_doctor@test.wumi'),
@@ -50,5 +50,7 @@ SELECT throws_ok($$ SELECT public.api_withdraw_encounter_diagnosis(current_setti
 SELECT throws_ok($$ SELECT public.api_withdraw_encounter_diagnosis(gen_random_uuid()) $$, 'P0001', 'not_authorized',
   'an unknown diagnosis is refused without saying whether it exists');
 
+SELECT is(public.api_get_encounter_visit(current_setting('t.enc')::uuid)->>'diagnosis', 'E11.9 Type 2 diabetes mellitus',
+  'the signed visit shows its recorded diagnosis (Matrix D84)');
 SELECT * FROM finish();
 ROLLBACK;
