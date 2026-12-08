@@ -4,7 +4,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions, pg_catalog;
-SELECT plan(65);
+SELECT plan(68);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password) VALUES
@@ -130,6 +130,16 @@ SELECT is((SELECT kind FROM authz.pharmacy_inventory_movements WHERE lot_id = cu
 
 -- ── 14-25: dispense guards, partial fill, counselling and over-dispense ─────────────────
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"c2520000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+-- Matrix D92: the dispense form lists only the prescribed product's available lots.
+SELECT ok((SELECT bool_and(x ->> 'id' IN (current_setting('t.l1'), current_setting('t.small'))) AND count(*) = 2
+  FROM jsonb_array_elements(public.api_list_dispensable_lots('c2520000-0000-0000-0000-0000000000f2','c2520000-0000-0000-0000-000000002001')) x),
+  'the holding pharmacist sees exactly the prescribed product''s lots');
+SELECT ok(NOT public.api_list_dispensable_lots('c2520000-0000-0000-0000-0000000000f2','c2520000-0000-0000-0000-000000002001') @> jsonb_build_array(jsonb_build_object('id', current_setting('t.brand'))),
+  'a substitute product''s lot is not offered');
+SELECT set_config('request.jwt.claims', '{"sub":"c2520000-0000-0000-0000-0000000000b9","role":"authenticated"}', true);
+SELECT throws_ok($$SELECT public.api_list_dispensable_lots('c2520000-0000-0000-0000-0000000000f2','c2520000-0000-0000-0000-000000002001')$$,
+  'P0001', 'not_authorized', 'another pharmacy cannot list lots for a claim it does not hold');
 SELECT set_config('request.jwt.claims', '{"sub":"c2520000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 SELECT throws_ok(format($$SELECT public.api_dispense_from_lot('c2520000-0000-0000-0000-0000000000f2','c2520000-0000-0000-0000-000000002001',%L,4,'tablet',false,'patient','c2520000-0000-0000-0000-000000005001','PharmA9!')$$, current_setting('t.l1')),
   'P0001', 'counseling_not_confirmed', 'handover without confirmed counselling is refused');

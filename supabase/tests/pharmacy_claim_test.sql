@@ -59,7 +59,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 -- Counted, not remembered: `grep -cE "^SELECT (is|ok|throws_ok)(" ` = 25.
-SELECT plan(25);
+SELECT plan(26);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures (self-contained). A bare auth.users insert fires the signup trigger →
@@ -334,6 +334,16 @@ SELECT is(
   'cancelled',
   '(18) ALLOW: the holding pharmacy declines with a real reason → status cancelled');
 
+RESET ROLE;
+
+-- Matrix D88: the prescriber (the visit's author) reads the decline reason back.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"6d000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT is(
+  (SELECT r->>'reason' FROM jsonb_array_elements(public.api_list_declined_prescriptions('6e000000-0000-0000-0000-000000000001')) r
+    WHERE r->>'id' = '60000000-0000-0000-0000-0000000000d1'),
+  'Out of stock; please re-route to another pharmacy',
+  '(D88) the prescriber reads the pharmacy decline reason on their visit');
 RESET ROLE;
 
 -- 19. ══ M7 (THE review fix) — DECLINE PRESERVES THE PRESCRIBER'S CLINICAL NOTE ══
