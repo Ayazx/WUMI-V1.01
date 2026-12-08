@@ -9,7 +9,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(16);
+SELECT plan(17);
 
 -- Fixtures (prefix 96...)
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -325,6 +325,23 @@ SELECT is(
 SELECT lives_ok(
   $$SELECT authz.rate_limit_coverage_gate()$$,
   '(16) authz.rate_limit_coverage_gate() passes'
+);
+
+-- (17) D135: a revoked grant reads "Consent revoked" and names the clinician it was granted to.
+RESET ROLE;
+UPDATE public.consents SET status = 'revoked', revoked_at = now()
+ WHERE id = '96000000-0000-0000-0000-000000000701';
+INSERT INTO public.profiles (id, display_name) VALUES ('96000000-0000-0000-0000-000000000003', 'Dr. Timeline B')
+  ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name;
+SELECT set_config('request.jwt.claims', '{"sub":"96000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      public.api_get_patient_longitudinal_timeline('96000000-0000-0000-0000-0000000000b1', NULL, ARRAY['consent']) -> 'events') ev
+     WHERE ev ->> 'id' = '96000000-0000-0000-0000-000000000701'
+       AND ev ->> 'title' = 'Consent revoked'
+       AND ev ->> 'facility_name' = 'Dr. Timeline B'),
+  '(17) D135: revoked grant is titled Consent revoked and carries the clinician name'
 );
 
 SELECT * FROM finish();

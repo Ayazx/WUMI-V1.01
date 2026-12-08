@@ -25,7 +25,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(14);
+SELECT plan(15);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures — an owner patient, a second (other) patient, a cross-actor accessor
@@ -242,6 +242,22 @@ SELECT throws_ok(
   $$SELECT public.api_get_my_access_history(50, 0, NULL)$$,
   'P0001', 'no_patient_record',
   '(14) CONSENT-04 a caller with no patients row raises no_patient_record'
+);
+
+-- 15. D138: an actor at two facilities. The break-glass row names the facility it recorded, and a
+--     view names both facilities rather than whichever membership is oldest.
+RESET ROLE;
+INSERT INTO public.facilities (id, name) VALUES ('fc000000-0000-0000-0000-000000000002','Zeta Evening Clinic');
+INSERT INTO public.facility_memberships (user_id, facility_id, role, created_at) VALUES
+  ('e5000000-0000-0000-0000-000000000002','fc000000-0000-0000-0000-000000000002','doctor', now() - interval '1 day');
+SELECT set_config('request.jwt.claims',
+  '{"sub":"e5000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT ok(
+  EXISTS (SELECT 1 FROM jsonb_array_elements(public.api_get_my_access_history(50, 0, NULL)) r
+           WHERE (r->>'is_break_glass')::boolean AND r->>'facility_name' = 'Test City Clinic')
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements(public.api_get_my_access_history(50, 0, NULL)) r
+           WHERE r->>'event_type' = 'viewed' AND r->>'facility_name' = 'Test City Clinic or Zeta Evening Clinic'),
+  '(15) D138 break-glass names its recorded facility; a view names every facility of the actor'
 );
 
 SELECT * FROM finish();

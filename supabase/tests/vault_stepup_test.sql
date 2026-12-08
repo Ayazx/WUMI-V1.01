@@ -112,7 +112,7 @@ SELECT results_eq(
 -- (d) api_set_vault_pin with NO proof cannot overwrite an existing PIN.
 -- ══════════════════════════════════════════════════════════════════════════════
 SELECT throws_ok(
-  $$SELECT public.api_set_vault_pin('654321')$$,
+  $$SELECT public.api_set_vault_pin('640275')$$,
   'P0001', 'pin_change_requires_proof',
   '(9) DF-49 api_set_vault_pin with NO proof RAISEs pin_change_requires_proof when a PIN exists');
 -- The hash is UNCHANGED — the old PIN still verifies (read as superuser; vault_pin is REVOKE'd).
@@ -129,12 +129,12 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"e8000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 SELECT lives_ok(
-  $$SELECT public.api_set_vault_pin('654321','135790',NULL)$$,
+  $$SELECT public.api_set_vault_pin('640275','135790',NULL)$$,
   '(11) DF-49 api_set_vault_pin WITH the current PIN succeeds (proven change)');
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- (f) The reset path — an account-password proof succeeds (no current PIN needed).
---     (The PIN is now 654321 from (11); reset it to 112358 via the password.)
+--     (The PIN is now 640275 from (11); reset it to 112358 via the password.)
 -- ══════════════════════════════════════════════════════════════════════════════
 SELECT lives_ok(
   $$SELECT public.api_set_vault_pin('112358', NULL, 'CorrectHorse9!')$$,

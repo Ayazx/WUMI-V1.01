@@ -7,7 +7,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(16);
+SELECT plan(18);
 
 -- Fixtures (prefix 91...)
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -120,6 +120,12 @@ SELECT throws_ok(
   '(9) read_only consent blocks write RPC api_retract_observation'
 );
 
+SELECT is(
+  (public.api_get_clinician_summary('91000000-0000-0000-0000-0000000000b1') -> 'access' ->> 'can_write'),
+  'false',
+  '(9a) D133: the clinician summary tells the chart a read_only grant cannot write'
+);
+
 -- Patient widens consent to read_write and clears expiry
 RESET ROLE;
 SELECT set_config('request.jwt.claims', '{"sub":"91000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -150,6 +156,12 @@ SELECT is(
   authz.has_patient_write_access('91000000-0000-0000-0000-0000000000b1', NULL),
   true,
   '(11) read_write consent immediately grants authz.has_patient_write_access'
+);
+
+SELECT is(
+  (public.api_get_clinician_summary('91000000-0000-0000-0000-0000000000b1') -> 'access' ->> 'can_write'),
+  'true',
+  '(11a) D133: after the upgrade the clinician summary reports can_write'
 );
 
 SET LOCAL ROLE authenticated;

@@ -40,7 +40,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(54);
+SELECT plan(55);
 
 -- ── Real anchors: the tables + the authoritative seeded permission matrix ────
 SELECT ok(
@@ -106,6 +106,15 @@ VALUES ('b4000000-0000-0000-0000-000000000002', 'cnic', 'https://nadra.gov.pk/fh
         authz.encrypt_phi('8888800002222'), authz.cnic_blind_index('8888800002222'));
 
 -- ── (a) api_lookup_patient — identity-only, claim_state, NO audit, provider-gated ──
+-- D132: the doctor's Find a patient types the Wumi App ID; the lookup resolves it (any case).
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a4000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT is(
+  (public.api_lookup_patient(NULL, lower((SELECT app_id FROM public.patients
+     WHERE id = 'b4000000-0000-0000-0000-000000000001'))))->>'patient_id',
+  'b4000000-0000-0000-0000-000000000001',
+  '(11a) api_lookup_patient resolves a Wumi App ID typed in lower case');
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"a4000000-0000-0000-0000-000000000001","role":"authenticated"}', true);

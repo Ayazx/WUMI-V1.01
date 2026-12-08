@@ -29,7 +29,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(25);
+SELECT plan(28);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures — a signed-in user (a patient) who will set + verify a Vault PIN.
@@ -73,6 +73,12 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"e7000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 
+SELECT throws_ok($$SELECT public.api_set_vault_pin('111111')$$, 'P0001', 'pin_too_simple',
+  '(7a) D131 a repeated-digit PIN is refused');
+SELECT throws_ok($$SELECT public.api_set_vault_pin('123456')$$, 'P0001', 'pin_too_simple',
+  '(7b) D131 an ascending run is refused');
+SELECT throws_ok($$SELECT public.api_set_vault_pin('987654')$$, 'P0001', 'pin_too_simple',
+  '(7c) D131 a descending run is refused');
 SELECT lives_ok(
   $$SELECT public.api_set_vault_pin('135790')$$,
   '(8) DF-33 the user can set a Vault PIN via api_set_vault_pin');
