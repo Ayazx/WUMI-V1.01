@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(51);
+SELECT plan(53);
 
 \set a 25000000-0000-0000-0000-000000000002
 \set b 25000000-0000-0000-0000-000000000003
@@ -73,6 +73,10 @@ SELECT throws_ok($$SELECT pg_temp.register(NULL)$$,'P0001','invalid_argument','A
 SELECT throws_ok($$SELECT pg_temp.register(2,' ')$$,'P0001','invalid_argument','Emergency provisional alias is required');
 SELECT throws_ok($$SELECT pg_temp.register(2,'Synthetic',NULL,gen_random_uuid(),'{"spo2_percent":102}')$$,
   'P0001','invalid_vitals','SpO2 cannot exceed 100 percent');
+SELECT throws_ok($$SELECT pg_temp.register(2,'Synthetic',NULL,gen_random_uuid(),'{"heart_rate_bpm":500}')$$,
+  'P0001','invalid_vitals','A heart rate of 500 is a typing error');
+SELECT throws_ok($$SELECT pg_temp.register(2,'Synthetic',NULL,gen_random_uuid(),'{"temperature_c":98.6}')$$,
+  'P0001','invalid_vitals','Fahrenheit typed into the Celsius field is refused');
 SELECT throws_ok($$SELECT pg_temp.register(2,'Synthetic',NULL,gen_random_uuid(),'{"spo2_percent":"82"}')$$,
   'P0001','invalid_vitals','Vitals must be numeric');
 SELECT throws_ok($$SELECT pg_temp.register(2,'Synthetic',NULL,gen_random_uuid(),'{"free_text":"x"}')$$,

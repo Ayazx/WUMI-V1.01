@@ -7,7 +7,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(16);
+SELECT plan(18);
 
 -- ── substrate ───────────────────────────────────────────────────────────────
 SELECT has_table('public', 'invoices', '(1) invoices exists');
@@ -70,6 +70,13 @@ SELECT is(
   3100.00::numeric,
   '(9) quantity multiplies the unit price'
 );
+
+SELECT throws_ok(
+  format('SELECT public.api_add_invoice_line(%L, 1, NULL, %L, -500)', current_setting('test.inv'), 'Synthetic charge'),
+  'P0001', 'invalid_amount', '(9a) a negative unit price is refused by name');
+SELECT throws_ok(
+  format('SELECT public.api_add_invoice_line(%L, 0, NULL, %L, 500)', current_setting('test.inv'), 'Synthetic charge'),
+  'P0001', 'invalid_quantity', '(9b) a zero quantity is refused by name');
 
 SELECT is(
   (public.api_issue_invoice(current_setting('test.inv')::uuid) ->> 'status'),

@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(20);
+SELECT plan(21);
 
 INSERT INTO public.organizations(id,name,legal_registration_no,verification_status)
 VALUES ('24900000-0000-0000-0000-000000000001','Synthetic Hospital Operator','SYNTHETIC-249','verified');
@@ -93,6 +93,8 @@ SELECT throws_ok(format('UPDATE public.encounters SET class_code=%L WHERE id=%L'
   'P0001','inpatient_link_is_immutable','Generic edit cannot detach inpatient encounter classification');
 
 SET LOCAL ROLE authenticated;
+SELECT throws_ok(format('SELECT public.api_finalize_encounter(%L)',current_setting('wumi.adt_visit')),
+  'P0001','inpatient_discharge_note_required','An open stay''s encounter cannot be signed without a note');
 SELECT public.api_save_encounter(p_patient_id=>'e0000000-0000-0000-0000-0000000000d1',
   p_organization_id=>'24900000-0000-0000-0000-000000000002',p_class_code=>'IMP',
   p_note=>'Synthetic clinician-authored discharge note',p_encounter_id=>current_setting('wumi.adt_visit')::uuid);

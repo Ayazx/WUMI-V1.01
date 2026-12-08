@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(68);
+SELECT plan(69);
 
 \set a 25100000-0000-0000-0000-000000000002
 \set b 25100000-0000-0000-0000-000000000003
@@ -104,7 +104,7 @@ SELECT throws_ok(format('SELECT pg_temp.schedule(%L,current_setting(%L)::timesta
 SELECT throws_ok(format('SELECT pg_temp.schedule(%L,current_setting(%L)::timestamptz)',:'pre_rx','wumi.due'),
   'P0001','mar_order_mismatch','Pre-admission order cannot be given as an inpatient order');
 SELECT throws_ok($$SELECT pg_temp.schedule(current_setting('wumi.rx')::uuid,now()-interval '2 hours')$$,
-  'P0001','invalid_argument','Cannot schedule before admission');
+  'P0001','mar_schedule_outside_stay','Cannot schedule before admission');
 SELECT set_config('wumi.schedule_request',gen_random_uuid()::text,true);
 SELECT set_config('wumi.slot',pg_temp.schedule(:'rx',current_setting('wumi.due')::timestamptz,current_setting('wumi.schedule_request')::uuid)->>'id',true);
 SELECT is(pg_temp.schedule(:'rx',current_setting('wumi.due')::timestamptz,current_setting('wumi.schedule_request')::uuid)->>'id',
@@ -169,6 +169,8 @@ SELECT pg_temp.actor(:'nurse_b');
 SELECT throws_ok($$SELECT pg_temp.mars()$$,'P0001','not_authorized','Handover-only nurse receives no MAR access');
 SELECT is(public.api_list_shift_handovers(:'a',pg_temp.stay())#>>'{handovers,0,sbar,situation}',
   'Synthetic situation','Receiving nurse can open the signed SBAR');
+SELECT is(public.api_list_shift_handovers(:'a',pg_temp.stay())#>>'{handovers,0,incoming_id}',
+  :'nurse_b'::text,'Handover feed names the receiving nurse so a correction can keep them');
 SELECT throws_ok($$SELECT pg_temp.ack('disputed')$$,'P0001','invalid_argument','Disputes need a reason');
 SELECT is(pg_temp.ack('disputed','Synthetic correction requested')->>'status','disputed','Receiving nurse can dispute');
 SELECT throws_ok($$SELECT pg_temp.ack('acknowledged')$$,'P0001','conflict','A disputed record cannot be overwritten as acknowledged');
