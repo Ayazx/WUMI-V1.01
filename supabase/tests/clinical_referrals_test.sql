@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(30);
+SELECT plan(32);
 
 -- ── Fixtures ──────────────────────────────────────────────────────────────────
 -- Users:
@@ -322,6 +322,12 @@ SELECT is((SELECT r->>'review_disposition' FROM
   jsonb_array_elements(public.api_list_referral_review_worklist('fb000000-0000-0000-0000-000000000001')) r
   WHERE r->>'id' = current_setting('test.ref_stat')),
   'Discussed the receiving disposition and confirmed follow-up.','sending clinician reads the original disposition');
+SELECT ok((SELECT (r->>'withdrawn_by_sender')::boolean AND NOT (r->>'can_review_response')::boolean FROM
+  jsonb_array_elements(public.api_list_referral_review_worklist('fb000000-0000-0000-0000-000000000001')) r
+  WHERE r->>'id' = current_setting('test.ref_urgent')), 'a referral the sender cancelled asks for no sending review');
+SELECT ok((SELECT NOT (r->>'withdrawn_by_sender')::boolean FROM
+  jsonb_array_elements(public.api_list_referral_review_worklist('fb000000-0000-0000-0000-000000000001')) r
+  WHERE r->>'id' = current_setting('test.ref_stat')), 'a receiving-team completion is not a sender withdrawal');
 
 -- ── (23)-(24) Patient self-read (api_list_my_referrals) & audit trigger ───────
 SELECT set_config('request.jwt.claims', '{"sub":"fa000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
