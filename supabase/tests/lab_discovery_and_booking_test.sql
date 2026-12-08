@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions, pg_catalog;
-SELECT plan(61);
+SELECT plan(62);
 
 -- ── Fixtures ─────────────────────────────────────────────────────────────────────────────
 -- a1 lab tech (L1), a2 lab admin (L1), a3 second L1 director (policy approver), b9 lab admin (L2),
@@ -272,6 +272,8 @@ SELECT set_config('t.bk2', public.api_book_lab_visit('c2660000-0000-0000-0000-00
     NULL,'c2660000-0000-0000-0000-000000000502','walk_in',now() + interval '1 day',NULL,'c2660000-0000-0000-0000-000000004002') ->> 'booking_id', true);
 SELECT set_config('request.jwt.claims', '{"sub":"c2660000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 SELECT public.api_lab_confirm_booking(current_setting('t.bk2')::uuid, 'confirm', NULL, 'c2660000-0000-0000-0000-000000004003');
+SELECT throws_ok(format($$SELECT public.api_lab_confirm_booking(%L, 'no_show', NULL, 'c2660000-0000-0000-0000-000000004009')$$, current_setting('t.bk2')),
+  'P0001', 'booking_not_due', '(54a) a visit cannot be marked missed before its time (Matrix D98)');
 SELECT set_config('request.jwt.claims', '{"sub":"c2660000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
 SELECT is(public.api_cancel_lab_booking(current_setting('t.bk2')::uuid, 'cannot_attend', 'c2660000-0000-0000-0000-000000004004') ->> 'status',
   'cancelled', '(54) the patient cancels a confirmed booking');
