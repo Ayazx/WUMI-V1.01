@@ -1,7 +1,7 @@
 -- Matrix round 2: price list editing (migration 317) and the super admin dental switch (318).
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(10);
+SELECT plan(11);
 
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','e3100000-0000-0000-0000-000000000001','authenticated','authenticated','pl_admin@test.wumi'),
@@ -45,6 +45,12 @@ SELECT throws_ok($$SELECT public.api_set_dental_enabled('e3200000-0000-0000-0000
 SELECT public.api_set_dental_enabled('e3200000-0000-0000-0000-000000000001', true, 'Two chairs installed and staff trained');
 RESET ROLE;
 SELECT ok(authz.dental_enabled('e3200000-0000-0000-0000-000000000001'), '(10) a super admin switches dental on for a clinic');
+
+-- PostgREST runs STABLE functions read-only, so an api_ function that rate-limits (an INSERT) must be VOLATILE.
+SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname LIKE 'api\_%' AND p.provolatile <> 'v'
+    AND pg_get_functiondef(p.oid) ILIKE '%authz.rate_limit(%'), 0,
+  '(11) no rate-limited api_ function is STABLE, so its rate limit can write under PostgREST');
 
 SELECT * FROM finish();
 ROLLBACK;
