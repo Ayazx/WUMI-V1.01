@@ -7,7 +7,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(15);
+SELECT plan(16);
 
 -- Fixtures (prefix 91...)
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -164,9 +164,24 @@ RESET ROLE;
 INSERT INTO public.consents (patient_id, grantee_type, grantee_facility_id, scope, status, granted_by, purpose, access_level) VALUES
   ('91000000-0000-0000-0000-0000000000b1', 'facility', '91000000-0000-0000-0000-0000000000f1', 'whole', 'proposed',
    '91000000-0000-0000-0000-000000000002', 'records.share', 'read_only');
+SELECT set_config('test.proposed_id', (SELECT id::text FROM public.consents
+  WHERE patient_id = '91000000-0000-0000-0000-0000000000b1' AND status = 'proposed' LIMIT 1), true);
 
 SELECT set_config('request.jwt.claims', '{"sub":"91000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
+
+-- Matrix D94: the patient sets terms on a pending request before approving it; it stays pending.
+SELECT ok(
+  (
+    WITH r AS (
+      SELECT public.api_update_consent_scope(current_setting('test.proposed_id')::uuid, 'read_only',
+        now() + interval '30 days', false) AS j
+    )
+    SELECT (j ->> 'status') = 'proposed' AND (j ->> 'access_level') = 'read_only' AND (j ->> 'expires_at') IS NOT NULL
+    FROM r
+  ),
+  '(12b) a patient sets access and expiry on a pending request without approving it'
+);
 
 SELECT ok(
   (
