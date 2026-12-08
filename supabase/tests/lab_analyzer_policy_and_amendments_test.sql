@@ -6,7 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions, pg_catalog;
-SELECT plan(72);
+SELECT plan(77);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password) VALUES
@@ -41,14 +41,19 @@ INSERT INTO public.service_requests (id, patient_id, organization_id, encounter_
    'routine','lab','c2530000-0000-0000-0000-0000000000a1','c2530000-0000-0000-0000-0000000000f2',now()),
   ('c2530000-0000-0000-0000-000000000502','c2530000-0000-0000-0000-0000000000b1','c2530000-0000-0000-0000-0000000000f1',
    'c2530000-0000-0000-0000-0000000000e1','active','order','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',
-   'routine','lab','c2530000-0000-0000-0000-0000000000a1','c2530000-0000-0000-0000-0000000000f2',now());
+   'routine','lab','c2530000-0000-0000-0000-0000000000a1','c2530000-0000-0000-0000-0000000000f2',now()),
+  ('c2530000-0000-0000-0000-000000000503','c2530000-0000-0000-0000-0000000000b1','c2530000-0000-0000-0000-0000000000f1',
+   'c2530000-0000-0000-0000-0000000000e1','active','order','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',
+   'stat','lab','c2530000-0000-0000-0000-0000000000a1','c2530000-0000-0000-0000-0000000000f2',now());
 -- A released report (amendment target) and an in-progress report (billing path).
 INSERT INTO public.diagnostic_reports (id, patient_id, organization_id, service_request_id, status, code_system, code_code,
   code_display, issued_at) VALUES
   ('c2530000-0000-0000-0000-000000000601','c2530000-0000-0000-0000-0000000000b1','c2530000-0000-0000-0000-0000000000f2',
    'c2530000-0000-0000-0000-000000000501','final','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',now()),
   ('c2530000-0000-0000-0000-000000000602','c2530000-0000-0000-0000-0000000000b1','c2530000-0000-0000-0000-0000000000f2',
-   'c2530000-0000-0000-0000-000000000502','preliminary','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',NULL);
+   'c2530000-0000-0000-0000-000000000502','preliminary','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',NULL),
+  ('c2530000-0000-0000-0000-000000000603','c2530000-0000-0000-0000-0000000000b1','c2530000-0000-0000-0000-0000000000f2',
+   'c2530000-0000-0000-0000-000000000503','preliminary','http://loinc.org','2345-7','Glucose [Mass/volume] in Serum or Plasma',NULL);
 INSERT INTO public.observations (id, patient_id, organization_id, service_request_id, diagnostic_report_id, status, code_system,
   code_code, code_display, value_type, value_quantity, value_unit, reference_range_low, reference_range_high, reference_range_unit,
   interpretation) VALUES
@@ -104,6 +109,19 @@ SELECT set_config('t.p2', public.api_propose_lab_analyzer_policy('c2530000-0000-
 SELECT set_config('request.jwt.claims', '{"sub":"c2530000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
 SELECT is(public.api_approve_lab_analyzer_policy('c2530000-0000-0000-0000-0000000000f2',current_setting('t.p2')::uuid,'LabDir9!') ->> 'superseded_policy_id',
   current_setting('t.p1'), 'approving a new version retires the one it replaces');
+-- D104 (…0301): result entry applies the approved critical limits (50–450 mg/dL), not only amendments.
+SELECT set_config('request.jwt.claims', '{"sub":"c2530000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+SELECT set_config('t.o_hh', public.api_upsert_result_observation('c2530000-0000-0000-0000-000000000503','c2530000-0000-0000-0000-000000000603',
+  'http://loinc.org','2345-7',NULL,'quantity',480,NULL,NULL,NULL,NULL,NULL,NULL,'mg/dL',70,99,'mg/dL')::text, true);
+RESET ROLE;
+SELECT is((SELECT interpretation FROM public.observations WHERE id = current_setting('t.o_hh')::uuid), 'HH',
+  'a value beyond the approved critical high is flagged critical when it is entered');
+SET LOCAL ROLE authenticated;
+SELECT public.api_upsert_result_observation('c2530000-0000-0000-0000-000000000503','c2530000-0000-0000-0000-000000000603',
+  'http://loinc.org','2345-7',NULL,'quantity',200,NULL,NULL,NULL,NULL,NULL,NULL,'mg/dL',70,99,'mg/dL');
+RESET ROLE;
+SELECT is((SELECT interpretation FROM public.observations WHERE id = current_setting('t.o_hh')::uuid), 'H',
+  'a high value inside the critical limits stays an ordinary high');
 RESET ROLE;
 SELECT ok((SELECT retired_at IS NOT NULL FROM authz.lab_analyzer_policies WHERE id = current_setting('t.p1')::uuid), 'the superseded policy is retired, not deleted');
 SELECT ok((SELECT ref_low = 70 AND ref_high = 99 AND critical_low = 40 AND critical_high = 400
@@ -259,6 +277,18 @@ SELECT is(public.api_list_lab_accession_charges('c2530000-0000-0000-0000-0000000
 RESET ROLE;
 SELECT throws_ok(format($$UPDATE authz.lab_accession_charges SET amount = 1 WHERE id = %L$$, current_setting('t.c1')),
   'P0001', 'lab_charge_immutable', 'a charge amount cannot be rewritten');
+
+-- D108 (…0302): readers of a corrected report see what changed; others see nothing.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"c2530000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+SELECT ok(jsonb_array_length(public.api_list_report_corrections(ARRAY['c2530000-0000-0000-0000-000000000601']::uuid[]) -> 'corrections') >= 1,
+  'the patient sees the corrections to their own report');
+SELECT ok((public.api_list_report_corrections(ARRAY['c2530000-0000-0000-0000-000000000601']::uuid[]) -> 'corrections' -> 0 -> 'changes') IS NOT NULL,
+  'each correction carries the changed values');
+SELECT set_config('request.jwt.claims', '{"sub":"c2530000-0000-0000-0000-0000000000b9","role":"authenticated"}', true);
+SELECT is(jsonb_array_length(public.api_list_report_corrections(ARRAY['c2530000-0000-0000-0000-000000000601']::uuid[]) -> 'corrections'), 0,
+  'an unrelated lab sees no corrections');
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;

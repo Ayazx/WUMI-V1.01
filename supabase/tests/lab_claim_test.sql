@@ -25,7 +25,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(17);
+SELECT plan(19);
 
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Fixtures (self-contained). A bare auth.users insert fires the signup trigger →
@@ -265,6 +265,28 @@ SELECT ok(
            AND kind = 'order_on_hold'
            AND resource_id = '30000000-0000-0000-0000-0000000000e1') = 1,
   '(16) hold flips status → on-hold + exactly ONE provider notification');
+
+-- (e) RESUME (…0300) — the holding lab takes the order off hold; a second resume is refused.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"3a000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SELECT set_config('wumi.resume',
+  public.api_resume_service_request('30000000-0000-0000-0000-0000000000e1')::text, true);
+-- 17. A second resume of an active order is refused.
+SELECT throws_ok(
+  $$ SELECT public.api_resume_service_request('30000000-0000-0000-0000-0000000000e1') $$,
+  'P0001', 'order_not_actionable',
+  '(17) resume refuses an order that is not on hold');
+RESET ROLE;
+
+-- 18. Resume flips on-hold → active + exactly ONE provider notification.
+SELECT ok(
+  (SELECT status FROM public.service_requests WHERE id = '30000000-0000-0000-0000-0000000000e1') = 'active'
+  AND (SELECT count(*)::int FROM public.notifications
+         WHERE recipient_uid = '3d000000-0000-0000-0000-000000000001'
+           AND kind = 'order_resumed'
+           AND resource_id = '30000000-0000-0000-0000-0000000000e1') = 1,
+  '(18) resume flips status → active + exactly ONE provider notification');
 
 SELECT * FROM finish();
 

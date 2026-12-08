@@ -150,6 +150,8 @@ INSERT INTO _gate_allowlist (fn, why) VALUES
    'tenant = the caller''s own pharmacy membership (facility_memberships), never a caller-supplied org'),
   ('api_hold_service_request',
    'tenant = the caller''s own lab membership (facility_memberships), never a caller-supplied org'),
+  ('api_resume_service_request',
+   'tenant = the caller''s own lab membership (facility_memberships), never a caller-supplied org'),
   ('api_issue_invoice',
    'tenant = v_invoice.organization_id of p_invoice_id, then has_permission(billing.manage, …)'),
   ('api_mark_dispense_entered_in_error',
