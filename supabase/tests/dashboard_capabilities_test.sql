@@ -41,8 +41,8 @@ SELECT set_config('request.jwt.claims',
 SELECT is(
   (SELECT count(*)::int FROM jsonb_object_keys(
      public.api_get_my_dashboard_capabilities('db000000-0000-0000-0000-000000000001'))),
-  15,
-  '(1) the contract is a FIXED 15 route-name key set — no receipt key, no extra keys');
+  16,
+  '(1) the contract is a FIXED 16 route-name key set — no receipt key, no extra keys');
 
 SELECT is(
   (SELECT jsonb_build_object(
@@ -72,11 +72,12 @@ SELECT set_config('request.jwt.claims',
 SELECT is(
   (SELECT jsonb_build_object(
      'lab', c ->> 'lab', 'pharmacy', c ->> 'pharmacy',
-     'overview', c ->> 'overview', 'sessions', c ->> 'sessions', 'outbox', c ->> 'outbox')
+     'overview', c ->> 'overview', 'sessions', c ->> 'sessions', 'outbox', c ->> 'outbox',
+     'dental', c ->> 'dental')
    FROM public.api_get_my_dashboard_capabilities(
      'db000000-0000-0000-0000-000000000001') c),
   jsonb_build_object('lab','true','pharmacy','false','overview','true',
-                     'sessions','true','outbox','true'),
+                     'sessions','true','outbox','true','dental','false'),
   '(4) a lab technician sees the lab desk + caller-scoped desks without staff.view');
 
 SELECT set_config('request.jwt.claims',

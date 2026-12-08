@@ -15,7 +15,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(14);
+SELECT plan(16);
 
 -- -----------------------------------------------------------------------------
 -- Fixtures
@@ -236,6 +236,32 @@ SELECT lives_ok(
   $$SELECT authz.rate_limit_coverage_gate()$$,
   '(14) authz.rate_limit_coverage_gate() passes with new RPCs'
 );
+
+-- -----------------------------------------------------------------------------
+-- 7. A lab admin invites lab staff, and only lab roles (migration 315)
+-- -----------------------------------------------------------------------------
+RESET ROLE;
+INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
+  ('00000000-0000-0000-0000-000000000000', 'd1000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'lab.owner@lab.pk');
+INSERT INTO authz.user_coarse_roles (user_id, role, status) VALUES ('d1000000-0000-0000-0000-000000000005', 'lab_admin', 'active')
+ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status;
+INSERT INTO public.facilities (id, name, type) VALUES ('d1000000-0000-0000-0000-0000000000b1', 'Test Diagnostic Lab', 'lab');
+INSERT INTO public.facility_memberships (user_id, facility_id, role) VALUES
+  ('d1000000-0000-0000-0000-000000000005', 'd1000000-0000-0000-0000-0000000000b1', 'lab_admin');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', 'd1000000-0000-0000-0000-000000000005', 'role', 'authenticated')::text, true);
+SELECT is(
+  public.api_create_staff_invite('d1000000-0000-0000-0000-0000000000b1', 'lab_technician') ->> 'role',
+  'lab_technician',
+  '(15) a lab admin invites a lab technician to their lab'
+);
+SELECT throws_ok(
+  $$SELECT public.api_create_staff_invite('d1000000-0000-0000-0000-0000000000b1', 'doctor')$$,
+  'P0001', 'invalid_role',
+  '(16) a lab invite cannot name a non-lab role'
+);
+RESET ROLE;
 
 SELECT * FROM finish();
 

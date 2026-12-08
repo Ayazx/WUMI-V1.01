@@ -74,8 +74,8 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::int FROM jsonb_object_keys(
      public.api_get_my_dashboard_capabilities('dc000000-0000-0000-0000-000000000001'))),
-  15,
-  '(7) the capability shape stays exactly 15 fixed keys for every role');
+  16,
+  '(7) the capability shape stays exactly 16 fixed keys for every role');
 
 -- Receptionist = org admin whose clinical keys are explicitly denied (deny wins).
 RESET ROLE;
