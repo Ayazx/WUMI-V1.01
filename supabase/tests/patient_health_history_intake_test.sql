@@ -1,7 +1,7 @@
 -- Wave 13 · Track 2 — patient health-history intake and clinician reconciliation (migration …262).
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(87);
+SELECT plan(89);
 
 -- ── Fixtures (synthetic) ─────────────────────────────────────────────────────────────────────
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
@@ -286,6 +286,13 @@ SELECT ok((public.api_reconcile_reported_fact('allergy_intolerances', current_se
 RESET ROLE;
 SELECT is((SELECT asserter || '/' || verification_status FROM public.allergy_intolerances WHERE derived_from_reported_id = current_setting('t2.allergy')::uuid),
           'practitioner/confirmed', 'confirm creates a linked practitioner row');
+SELECT is((SELECT source_encounter_id FROM public.allergy_intolerances WHERE derived_from_reported_id = current_setting('t2.allergy')::uuid),
+          'd2620000-0000-0000-0000-000000000051'::uuid, 'D66: the confirmed copy is tied to the facility''s open visit');
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*)::int FROM jsonb_array_elements(public.api_get_clinician_summary('d2620000-0000-0000-0000-000000000031'::uuid,
+             NULL, 'TREAT', 'd2620000-0000-0000-0000-000000000011'::uuid)->'summary'->'allergies') x WHERE x->>'code_display' = 'Penicillin'),
+          1, 'D66: the chart shows a reconciled allergy once, as the clinician copy');
+RESET ROLE;
 SELECT is((SELECT (to_jsonb(a) - ARRAY['verification_status','reviewed_by','reviewed_at','updated_at'])::text
            FROM public.allergy_intolerances a WHERE id = current_setting('t2.allergy')::uuid), current_setting('t2.allergy_before'),
           'the patient''s own row is unchanged apart from its review status');
