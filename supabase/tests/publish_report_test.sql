@@ -80,6 +80,10 @@ VALUES
   ('55000000-0000-0000-0000-0000000000a3','5b000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000009','5e000000-0000-0000-0000-000000000001','active','order',
    'http://loinc.org','58410-2','CBC panel - Blood by Automated count',
    authz.encrypt_phi('CBC'),'lab','global','5a000000-0000-0000-0000-000000000001','5f000000-0000-0000-0000-000000000001', now() - interval '2 hours');
+-- FB-D27 (migration 329): a lab report is released only after the lab accessioned a specimen for its order.
+INSERT INTO authz.lab_specimens (facility_id, service_request_id, accession_barcode, specimen_type, collected_at, accessioned_by, request_id, request_digest)
+SELECT sr.accepted_by_org, sr.id, 'FX-' || right(sr.id::text, 6), 'serum', now(), sr.accepted_by, gen_random_uuid(), 'fixture'
+  FROM public.service_requests sr WHERE sr.id::text LIKE '55000000-%' AND sr.fulfillment_actor = 'lab';
 
 -- As Lab A: open the draft report for o1 and enter ONE real numeric result (glucose 88, in-range → N).
 SET LOCAL ROLE authenticated;

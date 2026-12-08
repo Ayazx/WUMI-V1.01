@@ -223,6 +223,10 @@ VALUES
   ('75000000-0000-0000-0000-000000000003','7b000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000009',NULL,'active','order',
    'http://loinc.org','24323-8','Comprehensive metabolic 2000 panel',
    authz.encrypt_phi('s'),'lab','global','7a000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001', now());
+-- FB-D27 (migration 329): a lab report is released only after the lab accessioned a specimen for its order.
+INSERT INTO authz.lab_specimens (facility_id, service_request_id, accession_barcode, specimen_type, collected_at, accessioned_by, request_id, request_digest)
+SELECT sr.accepted_by_org, sr.id, 'FX-' || right(sr.id::text, 6), 'serum', now(), sr.accepted_by, gen_random_uuid(), 'fixture'
+  FROM public.service_requests sr WHERE sr.id::text LIKE '75000000-%' AND sr.fulfillment_actor = 'lab';
 
 -- As the lab tech: enter one result per order, then publish each.
 SET LOCAL ROLE authenticated;

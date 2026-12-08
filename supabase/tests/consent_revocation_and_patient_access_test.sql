@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(44);
+SELECT plan(45);
 
 -- ── 1. Schema, RLS & Privilege Hardening ─────────────────────────────────────
 SELECT has_table('authz', 'consent_revocation_fences', 'consent_revocation_fences table exists');
@@ -151,11 +151,26 @@ SELECT is(current_setting('wumi.fb_small')::jsonb->>'cohort_suppressed', 'true',
 SELECT is(current_setting('wumi.fb_small')::jsonb->>'total_responses', NULL, 'Total responses is null when cohort < 5');
 SELECT is(current_setting('wumi.fb_small')::jsonb->>'average_rating', NULL, 'Average rating is null when cohort < 5');
 
--- Add 4 more feedback entries (total 5) as postgres and re-check
+-- FB-D57 (migration 345): the cohort counts people, not entries. Four more entries from the SAME patient
+-- (5 entries, 1 person) stay suppressed; entries from four more patients (5 people) reveal the summary.
 RESET ROLE;
 INSERT INTO authz.patient_feedback_entries (facility_id, patient_id, rating, assisted_support, feedback_cipher, request_id)
 SELECT '00000000-0000-0000-0000-0000000000c1', 'e0000000-0000-0000-0000-0000000000d1', 5, false, '\x01'::bytea, gen_random_uuid()
 FROM generate_series(1, 4);
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.api_get_facility_experience_summary('00000000-0000-0000-0000-0000000000c1')->>'cohort_suppressed', 'true',
+  'Five entries from one patient stay suppressed (cohort counts people)');
+RESET ROLE;
+INSERT INTO public.patients (id, app_id, given_name, family_name)
+SELECT ('e0000000-0000-0000-0000-0000000000e' || g)::uuid, authz.issue_app_id(), 'Cohort', 'Member ' || g FROM generate_series(1, 4) g;
+DELETE FROM authz.patient_feedback_entries
+ WHERE facility_id = '00000000-0000-0000-0000-0000000000c1' AND patient_id = 'e0000000-0000-0000-0000-0000000000d1'
+   AND feedback_cipher = '\x01'::bytea;
+INSERT INTO authz.patient_feedback_entries (facility_id, patient_id, rating, assisted_support, feedback_cipher, request_id)
+SELECT '00000000-0000-0000-0000-0000000000c1', ('e0000000-0000-0000-0000-0000000000e' || g)::uuid, 5, false, '\x01'::bytea, gen_random_uuid()
+FROM generate_series(1, 4) g;
 
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', (SELECT id FROM auth.users WHERE email = 'doctor@wumihealth.dev'))::text, true);

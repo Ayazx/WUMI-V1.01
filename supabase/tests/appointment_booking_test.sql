@@ -88,6 +88,10 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+-- These fixtures book far-future slots and check them in. FB-D48 (migration 340) allows arrival only on the
+-- appointment's own local date; stub that one helper for this transaction (rolled back with it).
+CREATE OR REPLACE FUNCTION authz.appointment_is_today(p_appt public.appointments)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT true $$;
 
 SELECT plan(95);
 
