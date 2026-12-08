@@ -30,7 +30,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(27);
+SELECT plan(28);
 
 -- ── Real seam anchors (flipped GREEN by Plan 04-04) ─────────────────────────
 SELECT ok(
@@ -54,7 +54,8 @@ SELECT ok(
 -- ════════════════════════════════════════════════════════════════════════════
 INSERT INTO auth.users (instance_id, id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-000000000000','a6000000-0000-0000-0000-000000000001','authenticated','authenticated','enc_doctor@test.wumi'),
-  ('00000000-0000-0000-0000-000000000000','a6000000-0000-0000-0000-000000000002','authenticated','authenticated','enc_otherfac@test.wumi');
+  ('00000000-0000-0000-0000-000000000000','a6000000-0000-0000-0000-000000000002','authenticated','authenticated','enc_otherfac@test.wumi'),
+  ('00000000-0000-0000-0000-000000000000','a6000000-0000-0000-0000-000000000003','authenticated','authenticated','enc_nurse@test.wumi');
 
 INSERT INTO public.facilities (id, name) VALUES
   ('f6000000-0000-0000-0000-000000000001','Encounter Test Facility A'),
@@ -62,7 +63,8 @@ INSERT INTO public.facilities (id, name) VALUES
 
 INSERT INTO public.facility_memberships (user_id, facility_id, role) VALUES
   ('a6000000-0000-0000-0000-000000000001','f6000000-0000-0000-0000-000000000001','doctor'),
-  ('a6000000-0000-0000-0000-000000000002','f6000000-0000-0000-0000-000000000002','doctor');
+  ('a6000000-0000-0000-0000-000000000002','f6000000-0000-0000-0000-000000000002','doctor'),
+  ('a6000000-0000-0000-0000-000000000003','f6000000-0000-0000-0000-000000000001','nurse');
 
 INSERT INTO public.patients (id, user_id, app_id, given_name, family_name, gender, birth_date)
 VALUES ('b6000000-0000-0000-0000-000000000001', NULL, authz.issue_app_id(),
@@ -182,6 +184,11 @@ INSERT INTO _cip
 -- (C) Finalize, then prove read-only + child immutability, then the addendum.
 -- ════════════════════════════════════════════════════════════════════════════
 SET LOCAL ROLE authenticated;
+-- Matrix D86: a colleague at the same facility cannot sign the doctor's visit.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a6000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SELECT throws_ok(format('SELECT public.api_finalize_encounter(%L)', current_setting('wumi.test_enc')),
+  'P0001', 'encounter_sign_author_only', '(D86) a nurse cannot sign another clinician''s visit');
 SELECT set_config('request.jwt.claims',
   '{"sub":"a6000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 
