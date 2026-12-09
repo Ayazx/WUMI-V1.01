@@ -83,6 +83,7 @@ class _AddFactSheetState extends ConsumerState<AddFactSheet> {
   final _searchController = TextEditingController();
   final _noteController = TextEditingController();
   Timer? _debounce;
+  int _searchSeq = 0;
 
   List<CodedItem> _results = const [];
   bool _searching = false;
@@ -149,12 +150,14 @@ class _AddFactSheetState extends ConsumerState<AddFactSheet> {
   Future<void> _runSearch(String query) async {
     final l10n = AppLocalizations.of(context)!;
     if (query.trim().length < kCodedSearchMinChars) {
+      _searchSeq++; // invalidate any in-flight search
       setState(() {
         _results = const [];
         _searching = false;
       });
       return;
     }
+    final seq = ++_searchSeq;
     setState(() => _searching = true);
     try {
       final results = await ref.read(codedCatalogRepositoryProvider).searchCodes(
@@ -162,13 +165,14 @@ class _AddFactSheetState extends ConsumerState<AddFactSheet> {
             query: query,
             errorMessage: l10n.medicalInfoLoadError,
           );
-      if (!mounted) return;
+      // A slow earlier response must not overwrite the newest matches (as in lab_result_entry_screen).
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _results = results;
         _searching = false;
       });
     } on CodedCatalogException {
-      if (!mounted) return;
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _results = const [];
         _searching = false;
@@ -177,6 +181,8 @@ class _AddFactSheetState extends ConsumerState<AddFactSheet> {
   }
 
   void _pick(CodedItem item) {
+    _debounce?.cancel();
+    _searchSeq++; // a search still in flight must not reopen the list
     FocusScope.of(context).unfocus();
     setState(() {
       _picked = item;
