@@ -13,6 +13,8 @@
 --   code_systems, codes             — Plan 02-04's own reference/lookup terminology catalog
 --                                      (zero patient data; explicit non-PHI allow-list entry
 --                                      named in the plan objective).
+--   icd_crosswalk                   — WHO ICD-11 → ICD-10 map (migration …0348): public reference data,
+--                                      no patient data, SELECT-only to authenticated; same rationale as `codes`.
 --   reference_ranges                — Plan 03-01's non-PHI vital normal-range lookup (…0050),
 --                                      the sibling of `codes` (RLS SELECT-only, NO write policy,
 --                                      NO audit trigger — it holds zero patient data, only shared
@@ -250,7 +252,7 @@ SELECT is(
     WHERE t.table_schema = 'public'
       AND t.table_type = 'BASE TABLE'
       AND t.table_name NOT IN (
-        'code_systems', 'codes', 'facilities', 'profiles',
+        'code_systems', 'codes', 'icd_crosswalk', 'facilities', 'profiles',
         'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'rate_limit_counters', 'reference_ranges',
         'service_request_targets', 'notifications',
         'panel_components', 'analyte_reference_catalog', 'analyte_value_sets',
@@ -396,7 +398,7 @@ SELECT ok(
     WHERE t.table_schema = 'public'
       AND t.table_type = 'BASE TABLE'
       AND t.table_name NOT IN (
-        'code_systems', 'codes', 'facilities', 'profiles',
+        'code_systems', 'codes', 'icd_crosswalk', 'facilities', 'profiles',
         'pdpb_consents', 'outbox_entries', 'probe_rate_limit', 'rate_limit_counters', 'reference_ranges',
         'service_request_targets', 'notifications',
         'panel_components', 'analyte_reference_catalog', 'analyte_value_sets',
